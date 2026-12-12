@@ -1,0 +1,241 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'models.dart';
+import 'sim.dart';
+import 'theme.dart';
+
+void showPaper(BuildContext context, Paper x) => showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: C.panel,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20)), side: BorderSide(color: C.ink, width: 2.5)),
+      builder: (_) => DraggableScrollableSheet(
+        expand: false, initialChildSize: .6, maxChildSize: .92,
+        builder: (_, scroll) => ListView(controller: scroll, padding: const EdgeInsets.all(24), children: [
+          Lb(x.kind == 'note' ? 'Your text' : 'Source'),
+          const SizedBox(height: 8),
+          Text(x.title, style: serif(26, h: 1.2)),
+          const SizedBox(height: 8),
+          Text(x.meta, style: const TextStyle(color: C.mute, height: 1.4)),
+          const SizedBox(height: 18),
+          const Lb('Text'),
+          const SizedBox(height: 8),
+          Text(x.abstract, style: const TextStyle(height: 1.6, fontSize: 15)),
+          const SizedBox(height: 18),
+          if (x.doi.isNotEmpty || x.url.isNotEmpty)
+            Align(alignment: Alignment.centerLeft, child: NbBtn('Open paper', primary: false, icon: Icons.open_in_new_rounded, onTap: () => launchUrl(Uri.parse(x.doi.isNotEmpty ? x.doi : x.url)))),
+        ]),
+      ),
+    );
+
+/// Text with [n] markers drawn as small tappable citation chips.
+class Cited extends StatelessWidget {
+  const Cited(this.text, this.refs, {super.key, this.style});
+  final String text;
+  final List<Paper> refs;
+  final TextStyle? style;
+  @override
+  Widget build(BuildContext context) {
+    final spans = <InlineSpan>[];
+    final bold = RegExp(r'\*\*(.+?)\*\*');
+    void plain(String s) {
+      var at = 0;
+      for (final m in bold.allMatches(s)) {
+        if (m.start > at) spans.add(TextSpan(text: s.substring(at, m.start)));
+        spans.add(TextSpan(text: m.group(1), style: const TextStyle(fontWeight: FontWeight.w700)));
+        at = m.end;
+      }
+      if (at < s.length) spans.add(TextSpan(text: s.substring(at)));
+    }
+    var at = 0;
+    for (final m in RegExp(r'\[(\d+)\]').allMatches(text)) {
+      if (m.start > at) plain(text.substring(at, m.start));
+      final n = int.parse(m.group(1)!);
+      if (n >= 1 && n <= refs.length) {
+        spans.add(WidgetSpan(
+          alignment: PlaceholderAlignment.middle,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 2),
+            child: GestureDetector(
+              onTap: () => showPaper(context, refs[n - 1]),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                decoration: BoxDecoration(color: C.green, borderRadius: BorderRadius.circular(6), border: Border.all(color: C.ink, width: 1.5)),
+                child: Text('$n', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: C.ink)),
+              ),
+            ),
+          ),
+        ));
+      }
+      at = m.end;
+    }
+    if (at < text.length) plain(text.substring(at));
+    return Text.rich(TextSpan(children: spans), style: style ?? const TextStyle(fontSize: 16, height: 1.7));
+  }
+}
+
+class DocView extends StatelessWidget {
+  const DocView(this.a, {super.key});
+  final Artifact a;
+  @override
+  Widget build(BuildContext context) {
+    final text = a.data['text'] as String;
+    final refs = [for (final r in (a.data['refs'] as List)) Paper.fromJson(r)];
+    final dropped = a.data['dropped'] as int? ?? 0;
+    Widget line(String l) {
+      if (l.trim().isEmpty) return const SizedBox(height: 6);
+      if (l.startsWith('# ')) return Padding(padding: const EdgeInsets.only(bottom: 6), child: Text(l.substring(2), style: h1(34)));
+      if (l.startsWith('## ')) return Padding(padding: const EdgeInsets.only(top: 20, bottom: 6), child: Text(l.substring(3), style: serif(25)));
+      if (l.startsWith('- ')) {
+        return Padding(padding: const EdgeInsets.only(bottom: 8, left: 4), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Padding(padding: EdgeInsets.only(top: 10, right: 10), child: Icon(Icons.circle, size: 6, color: C.accent)),
+          Expanded(child: Cited(l.substring(2), refs)),
+        ]));
+      }
+      if (l.startsWith('_') && l.endsWith('_') && l.length > 2) return Text(l.substring(1, l.length - 1), style: const TextStyle(fontSize: 16, height: 1.6, color: C.mute, fontStyle: FontStyle.italic));
+      return Cited(l, refs);
+    }
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Wrap(spacing: 10, children: [
+        NbBtn('Copy', primary: false, small: true, icon: Icons.copy_rounded, onTap: () {
+          Clipboard.setData(ClipboardData(text: '${text.trimRight()}\n\n## References\n\n${[for (var i = 0; i < refs.length; i++) '${i + 1}. ${refs[i].apa}'].join('\n')}\n'));
+          toast(context, 'Copied as Markdown');
+        }),
+      ]),
+      const SizedBox(height: 16),
+      NbCard(padding: const EdgeInsets.fromLTRB(26, 26, 26, 28), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        for (final l in text.split('\n')) line(l),
+        const SizedBox(height: 24),
+        const Divider(color: C.ink, thickness: 1.5),
+        const SizedBox(height: 14),
+        const Lb('References'),
+        const SizedBox(height: 10),
+        for (var i = 0; i < refs.length; i++)
+          Padding(padding: const EdgeInsets.only(bottom: 10), child: GestureDetector(onTap: () => showPaper(context, refs[i]), child: Text('${i + 1}. ${refs[i].apa}', style: const TextStyle(fontSize: 13.5, height: 1.5, color: C.mute)))),
+      ])),
+      const SizedBox(height: 14),
+      Text('Built from the text of your sources and notes only.${dropped > 0 ? ' $dropped item${dropped == 1 ? '' : 's'} without a supporting source ${dropped == 1 ? 'was' : 'were'} removed.' : ''} Check claims against the full papers before you cite them.',
+          style: const TextStyle(color: C.mute, fontSize: 12.5, height: 1.5)),
+    ]);
+  }
+}
+
+class FlashView extends StatefulWidget {
+  const FlashView(this.cards, {super.key});
+  final List cards;
+  @override
+  State<FlashView> createState() => _FlashViewState();
+}
+
+class _FlashViewState extends State<FlashView> {
+  int i = 0;
+  bool back = false;
+  @override
+  Widget build(BuildContext context) {
+    final c = widget.cards[i] as Map;
+    return Column(children: [
+      GestureDetector(
+        onTap: () => setState(() => back = !back),
+        child: Container(
+          height: 260, width: double.infinity, padding: const EdgeInsets.all(28), alignment: Alignment.center,
+          decoration: BoxDecoration(color: back ? C.slip : C.panel, borderRadius: BorderRadius.circular(16), border: Border.all(color: C.ink, width: 2.5), boxShadow: const [BoxShadow(color: C.ink, offset: Offset(6, 6))]),
+          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Lb(back ? 'Answer' : 'Question · tap to flip'),
+            const SizedBox(height: 14),
+            Text(back ? c['back'] : c['front'], textAlign: TextAlign.center, style: serif(26, h: 1.3)),
+          ]),
+        ),
+      ),
+      const SizedBox(height: 22),
+      Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+        NbBtn('Back', primary: false, onTap: i == 0 ? null : () => setState(() { i--; back = false; })),
+        Padding(padding: const EdgeInsets.symmetric(horizontal: 20), child: Text('${i + 1} / ${widget.cards.length}', style: const TextStyle(fontWeight: FontWeight.w700))),
+        NbBtn('Next', onTap: i == widget.cards.length - 1 ? null : () => setState(() { i++; back = false; })),
+      ]),
+    ]);
+  }
+}
+
+class QuizView extends StatefulWidget {
+  const QuizView(this.questions, {super.key, this.onScore});
+  final List questions;
+  final void Function(int right, int total)? onScore;
+  @override
+  State<QuizView> createState() => _QuizViewState();
+}
+
+class _QuizViewState extends State<QuizView> {
+  final picked = <int, int>{};
+  @override
+  Widget build(BuildContext context) {
+    final done = picked.length == widget.questions.length;
+    final right = [for (final e in picked.entries) if ((widget.questions[e.key] as Map)['answer'] == e.value) 1].length;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      for (var qi = 0; qi < widget.questions.length; qi++) ...[
+        NbCard(shadow: false, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Lb('Question ${qi + 1}'),
+          const SizedBox(height: 8),
+          Text((widget.questions[qi] as Map)['q'], style: const TextStyle(fontSize: 18, height: 1.4, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 12),
+          for (var oi = 0; oi < ((widget.questions[qi] as Map)['options'] as List).length; oi++)
+            Padding(padding: const EdgeInsets.only(bottom: 8), child: _opt(qi, oi)),
+          if (picked.containsKey(qi) && ((widget.questions[qi] as Map)['why'] as String).isNotEmpty)
+            Padding(padding: const EdgeInsets.only(top: 4), child: Text((widget.questions[qi] as Map)['why'], style: const TextStyle(color: C.mute, height: 1.4))),
+        ])),
+        const SizedBox(height: 14),
+      ],
+      if (done) NbCard(color: C.slip, child: Text('You got $right of ${widget.questions.length}.', style: serif(26))),
+    ]);
+  }
+
+  Widget _opt(int qi, int oi) {
+    final q = widget.questions[qi] as Map;
+    final chosen = picked[qi];
+    final isAnswer = q['answer'] == oi;
+    Color fill = C.panel;
+    if (chosen != null) { if (isAnswer) { fill = const Color(0xFFC9F0D6); } else if (chosen == oi) { fill = const Color(0xFFFFD3C8); } }
+    return NbRow(
+      color: fill,
+      onTap: chosen != null ? null : () {
+        setState(() => picked[qi] = oi);
+        if (picked.length == widget.questions.length) {
+          widget.onScore?.call([for (final e in picked.entries) if ((widget.questions[e.key] as Map)['answer'] == e.value) 1].length, widget.questions.length);
+        }
+      },
+      child: Text((q['options'] as List)[oi], style: const TextStyle(fontSize: 15, height: 1.35)),
+    );
+  }
+}
+
+class MindView extends StatelessWidget {
+  const MindView(this.data, {super.key});
+  final Map data;
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        NbCard(color: C.accent, child: Text('${data['root']}', style: serif(30))),
+        const SizedBox(height: 16),
+        Wrap(spacing: 16, runSpacing: 16, children: [
+          for (var i = 0; i < (data['branches'] as List).length; i++)
+            SizedBox(
+              width: 280,
+              child: NbCard(color: C.covers[i % 5], padding: const EdgeInsets.all(18), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('${(data['branches'] as List)[i]['name']}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
+                const SizedBox(height: 8),
+                for (final c in ((data['branches'] as List)[i]['children'] as List))
+                  Padding(padding: const EdgeInsets.only(top: 6), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [const Padding(padding: EdgeInsets.only(top: 7, right: 8), child: Icon(Icons.circle, size: 5)), Expanded(child: Text('$c', style: const TextStyle(height: 1.35)))])),
+              ])),
+            ),
+        ]),
+      ]);
+}
+
+Widget artifactBody(Artifact a, {void Function(int, int)? onScore}) {
+  switch (a.kind) {
+    case 'flashcards': return FlashView(a.data['cards'] as List);
+    case 'quiz': return QuizView(a.data['questions'] as List, onScore: onScore);
+    case 'mindmap': return MindView(a.data);
+    case 'sim': return SimCard(Sim.fromJson(a.data), badge: '');
+    default: return DocView(a);
+  }
+}

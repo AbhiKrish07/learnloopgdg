@@ -1,0 +1,169 @@
+import 'dart:math';
+
+String newId(String p) => '$p-${Random().nextInt(0xFFFFFF).toRadixString(16)}${DateTime.now().microsecondsSinceEpoch % 0xFFFFF}';
+
+List<T> _list<T>(dynamic v, T Function(Map) f) => [for (final e in (v as List? ?? [])) f(e as Map)];
+
+/// A source: a paper from OpenAlex, or a note/text the user pasted.
+class Paper {
+  Paper({required this.id, required this.title, this.authors = const [], this.year, this.venue = '', this.abstract = '', this.url = '', this.doi = '', this.kind = 'paper'});
+  final String id, title, venue, abstract, url, doi, kind;
+  final List<String> authors;
+  final int? year;
+
+  String get authorLine => authors.isEmpty ? '' : (authors.length > 3 ? '${authors.take(3).join(', ')} et al.' : authors.join(', '));
+  String get meta => kind == 'note' ? 'Pasted text' : [if (authorLine.isNotEmpty) authorLine, if (year != null) '$year', if (venue.isNotEmpty) venue].join(' · ');
+  String get apa {
+    if (kind == 'note') return '$title. Provided by the user.';
+    final who = authors.isEmpty ? 'Unknown author' : (authors.length > 6 ? '${authors.take(6).join(', ')}, et al.' : authors.join(', '));
+    final link = doi.isNotEmpty ? doi : url;
+    return '$who (${year ?? 'n.d.'}). $title.${venue.isNotEmpty ? ' $venue.' : ''}${link.isNotEmpty ? ' $link' : ''}';
+  }
+
+  Map<String, dynamic> toJson() => {'id': id, 'title': title, 'authors': authors, 'year': year, 'venue': venue, 'abstract': abstract, 'url': url, 'doi': doi, 'kind': kind};
+  factory Paper.fromJson(Map j) => Paper(
+        id: j['id'], title: j['title'], authors: List<String>.from(j['authors'] ?? []), year: j['year'], venue: j['venue'] ?? '',
+        abstract: j['abstract'] ?? '', url: j['url'] ?? '', doi: j['doi'] ?? '', kind: j['kind'] ?? 'paper');
+}
+
+class Stroke {
+  Stroke(this.tool, this.color, this.width, this.pts);
+  final String tool; // pen | marker
+  final int color;
+  final double width;
+  final List<double> pts; // x0,y0,x1,y1…
+  Map<String, dynamic> toJson() => {'t': tool, 'c': color, 'w': width, 'p': pts.map((e) => (e * 10).round() / 10).toList()};
+  factory Stroke.fromJson(Map j) => Stroke(j['t'], j['c'], (j['w'] as num).toDouble(), [for (final e in j['p']) (e as num).toDouble()]);
+}
+
+/// A possible mistake the Spotter found. `y` is in page coordinates (page is 800×1100).
+class Flag {
+  Flag({required this.id, required this.message, this.pattern = '', this.concept = '', this.quote = '', this.y = 100, this.h = 44, this.status = 'open', List<String>? hints}) : hints = hints ?? [];
+  final String id, message, pattern, concept, quote;
+  double y, h;
+  String status; // open | fixed | disputed | dismissed | confirmed
+  final List<String> hints;
+  Map<String, dynamic> toJson() => {'id': id, 'm': message, 'p': pattern, 'c': concept, 'q': quote, 'y': y, 'h': h, 's': status, 'hints': hints};
+  factory Flag.fromJson(Map j) => Flag(id: j['id'], message: j['m'], pattern: j['p'] ?? '', concept: j['c'] ?? '', quote: j['q'] ?? '', y: (j['y'] as num).toDouble(), h: (j['h'] as num).toDouble(), status: j['s'] ?? 'open', hints: List<String>.from(j['hints'] ?? []));
+}
+
+class Param {
+  Param(this.name, this.min, this.max, this.value);
+  final String name;
+  final double min, max;
+  double value;
+  Map<String, dynamic> toJson() => {'name': name, 'min': min, 'max': max, 'value': value};
+  factory Param.fromJson(Map j) => Param(j['name'], (j['min'] as num).toDouble(), (j['max'] as num).toDouble(), (j['value'] as num).toDouble());
+}
+
+/// A plotted function with sliders, pinned to a page or kept as an artifact.
+class Sim {
+  Sim({required this.title, required this.expr, this.xmin = -5, this.xmax = 5, this.params = const [], this.note = ''});
+  final String title, expr, note;
+  final double xmin, xmax;
+  final List<Param> params;
+  Map<String, dynamic> toJson() => {'title': title, 'expr': expr, 'xmin': xmin, 'xmax': xmax, 'note': note, 'params': params.map((p) => p.toJson()).toList()};
+  factory Sim.fromJson(Map j) => Sim(title: j['title'] ?? 'Simulation', expr: j['expr'], xmin: (j['xmin'] as num? ?? -5).toDouble(), xmax: (j['xmax'] as num? ?? 5).toDouble(), note: j['note'] ?? '', params: _list(j['params'], Param.fromJson));
+}
+
+class Node {
+  Node({required this.id, required this.x, required this.y, this.w = 190, this.h = 110, this.title = '', this.body = '', this.section = false, this.ref = ''});
+  final String id;
+  double x, y, w, h;
+  String title, body, ref; // ref: source/artifact/page this card points to
+  final bool section;
+  Map<String, dynamic> toJson() => {'id': id, 'x': x, 'y': y, 'w': w, 'h': h, 't': title, 'b': body, 's': section, 'r': ref};
+  factory Node.fromJson(Map j) => Node(id: j['id'], x: (j['x'] as num).toDouble(), y: (j['y'] as num).toDouble(), w: (j['w'] as num).toDouble(), h: (j['h'] as num).toDouble(), title: j['t'] ?? '', body: j['b'] ?? '', section: j['s'] ?? false, ref: j['r'] ?? '');
+}
+
+class NbPage {
+  NbPage({required this.id, this.template = 'grid', this.text = '', List<Stroke>? strokes, List<Flag>? flags, List<Sim>? sims, List<Node>? nodes, List<List<String>>? edges, this.checkedHash = 0})
+      : strokes = strokes ?? [], flags = flags ?? [], sims = sims ?? [], nodes = nodes ?? [], edges = edges ?? [];
+  final String id;
+  String template; // blank grid ruled dot cornell typed canvas problems
+  String text;
+  final List<Stroke> strokes;
+  final List<Flag> flags;
+  final List<Sim> sims;
+  final List<Node> nodes;
+  final List<List<String>> edges;
+  int checkedHash; // content the Spotter last looked at
+  bool get isCanvas => template == 'canvas';
+  bool get isTyped => template == 'typed';
+  Map<String, dynamic> toJson() => {'id': id, 'tpl': template, 'text': text, 'strokes': strokes.map((s) => s.toJson()).toList(), 'flags': flags.map((f) => f.toJson()).toList(),
+        'sims': sims.map((s) => s.toJson()).toList(), 'nodes': nodes.map((n) => n.toJson()).toList(), 'edges': edges, 'ch': checkedHash};
+  factory NbPage.fromJson(Map j) => NbPage(id: j['id'], template: j['tpl'] ?? 'grid', text: j['text'] ?? '', strokes: _list(j['strokes'], Stroke.fromJson), flags: _list(j['flags'], Flag.fromJson),
+        sims: _list(j['sims'], Sim.fromJson), nodes: _list(j['nodes'], Node.fromJson), edges: [for (final e in (j['edges'] as List? ?? [])) List<String>.from(e)], checkedHash: j['ch'] ?? 0);
+}
+
+class Artifact {
+  Artifact({required this.id, required this.kind, required this.title, required this.data, DateTime? at}) : at = at ?? DateTime.now();
+  final String id, kind; // briefing guide faq review flashcards quiz mindmap sim
+  String title;
+  final Map<String, dynamic> data;
+  final DateTime at;
+  Map<String, dynamic> toJson() => {'id': id, 'k': kind, 't': title, 'd': data, 'at': at.toIso8601String()};
+  factory Artifact.fromJson(Map j) => Artifact(id: j['id'], kind: j['k'], title: j['t'], data: Map<String, dynamic>.from(j['d']), at: DateTime.tryParse(j['at'] ?? ''));
+}
+
+class Msg {
+  Msg(this.role, this.text, {this.refs = const []});
+  final String role;
+  final String text;
+  final List<Paper> refs;
+  Map<String, dynamic> toJson() => {'role': role, 'text': text, 'refs': refs.map((p) => p.toJson()).toList()};
+  factory Msg.fromJson(Map j) => Msg(j['role'], j['text'], refs: _list(j['refs'], Paper.fromJson));
+}
+
+class Notebook {
+  Notebook({required this.id, required this.title, this.subject = '', this.concept = '', this.color = 0, List<NbPage>? pages, List<Paper>? sources, List<Artifact>? artifacts, List<Msg>? chat, this.favorite = false, DateTime? created, DateTime? updated})
+      : pages = pages ?? [NbPage(id: newId('pg'))], sources = sources ?? [], artifacts = artifacts ?? [], chat = chat ?? [], created = created ?? DateTime.now(), updated = updated ?? DateTime.now();
+  final String id;
+  String title, subject, concept;
+  int color;
+  final List<NbPage> pages;
+  final List<Paper> sources;
+  final List<Artifact> artifacts;
+  final List<Msg> chat;
+  bool favorite;
+  final DateTime created;
+  DateTime updated;
+
+  String get noteText => pages.map((p) => p.text.trim()).where((t) => t.isNotEmpty).join('\n\n');
+  Map<String, dynamic> toJson() => {'id': id, 'title': title, 'subject': subject, 'concept': concept, 'color': color, 'pages': pages.map((p) => p.toJson()).toList(), 'sources': sources.map((s) => s.toJson()).toList(),
+        'artifacts': artifacts.map((a) => a.toJson()).toList(), 'chat': chat.map((m) => m.toJson()).toList(), 'fav': favorite, 'created': created.toIso8601String(), 'updated': updated.toIso8601String()};
+  factory Notebook.fromJson(Map j) => Notebook(id: j['id'], title: j['title'], subject: j['subject'] ?? '', concept: j['concept'] ?? '', color: j['color'] ?? 0, pages: _list(j['pages'], NbPage.fromJson), sources: _list(j['sources'], Paper.fromJson),
+        artifacts: _list(j['artifacts'], Artifact.fromJson), chat: _list(j['chat'], Msg.fromJson), favorite: j['fav'] ?? false, created: DateTime.tryParse(j['created'] ?? ''), updated: DateTime.tryParse(j['updated'] ?? ''));
+}
+
+/// One thing the learner proved or slipped on. Mastery is derived from these, never from time spent.
+class Evidence {
+  Evidence(this.kind, this.concept, this.text, [DateTime? at]) : at = at ?? DateTime.now();
+  final String kind; // slip fixed retest_pass retest_fail page
+  final String concept, text;
+  final DateTime at;
+  Map<String, dynamic> toJson() => {'k': kind, 'c': concept, 't': text, 'at': at.toIso8601String()};
+  factory Evidence.fromJson(Map j) => Evidence(j['k'], j['c'], j['t'], DateTime.tryParse(j['at'] ?? ''));
+}
+
+class CourseItem {
+  CourseItem(this.title, this.kind, this.module);
+  final String title, kind, module; // kind: CONCEPT SIMULATION RETEST
+  Map<String, dynamic> toJson() => {'t': title, 'k': kind, 'm': module};
+  factory CourseItem.fromJson(Map j) => CourseItem(j['t'], j['k'], j['m']);
+}
+
+class AiConfig {
+  AiConfig({this.provider = 'Groq', this.key = '', this.model = '', this.baseUrl = '', this.visionModel = ''});
+  String provider, key, model, baseUrl, visionModel;
+  static const presets = {
+    'Groq': ['https://api.groq.com/openai/v1', 'openai/gpt-oss-20b', 'meta-llama/llama-4-scout-17b-16e-instruct'],
+    'OpenAI': ['https://api.openai.com/v1', 'gpt-4o-mini', 'gpt-4o-mini'],
+    'OpenRouter': ['https://openrouter.ai/api/v1', 'openai/gpt-4o-mini', 'openai/gpt-4o-mini'],
+    'Custom': ['', '', ''],
+  };
+  String get url => baseUrl.isNotEmpty ? baseUrl : presets[provider]![0];
+  String get modelName => model.isNotEmpty ? model : presets[provider]![1];
+  String get visionName => visionModel.isNotEmpty ? visionModel : presets[provider]![2];
+  bool get ready => key.trim().isNotEmpty && url.isNotEmpty && modelName.isNotEmpty;
+}

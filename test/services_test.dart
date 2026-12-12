@@ -1,0 +1,65 @@
+import 'dart:convert';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:learnloop/src/models.dart';
+import 'package:learnloop/src/services.dart';
+
+Ai fake(Map reply) => Ai(AiConfig(key: 'k'), client: MockClient((_) async => http.Response(jsonEncode({'choices': [{'message': {'content': jsonEncode(reply)}}]}), 200)));
+
+Notebook nb() => Notebook(id: 'n', title: 'Memory', sources: [
+      Paper(id: 'a', title: 'Retrieval practice', abstract: 'Testing improves retention more than rereading.', year: 2008),
+      Paper(id: 'b', title: 'Spacing', abstract: 'Spaced study beats massed study.', year: 2006),
+    ]);
+
+void main() {
+  test('expression evaluator', () {
+    expect(Expr('2x+3').eval({'x': 4}), 11);
+    expect(Expr('a*x^2').eval({'a': 2, 'x': 3}), 18);
+    expect(Expr('sin(0)+sqrt(16)').eval({}), 4);
+    expect(Expr('-x^2').eval({'x': 3}), -9);
+    expect(Expr.valid('exec(1)', []), false);
+  });
+
+  test('abstract rebuilt from inverted index', () {
+    expect(abstractFrom({'Hello': [0], 'world': [1]}), 'Hello world');
+  });
+
+  test('document drops unsupported items and numbers citations in order', () async {
+    final a = await Coach(fake({
+      'overview': [{'text': 'Testing helps.', 'evidence': ['E2']}, {'text': 'Invented claim.', 'evidence': ['E9']}],
+      'key_points': [{'text': 'Spacing helps.', 'evidence': ['E1']}],
+      'open_questions': [],
+    })).document('briefing', nb());
+    final text = a.data['text'] as String;
+    expect(text, contains('Testing helps. [1]'));
+    expect(text, isNot(contains('Invented')));
+    expect(a.data['dropped'], 1);
+    expect((a.data['refs'] as List).length, 2);
+  });
+
+  test('ask keeps only valid citations', () async {
+    final m = await Coach(fake({'answer': 'Testing works [E1] and more [E7].'})).ask(nb(), 'why?');
+    expect(m.text, contains('[1]'));
+    expect(m.text, isNot(contains('E7')));
+    expect(m.refs.length, 1);
+  });
+
+  test('spotter returns flags without fixing', () async {
+    final page = NbPage(id: 'p', text: 'x = 2\n2x = 5');
+    final f = await Coach(fake({'flags': [{'line': 2, 'quote': '2x = 5', 'message': 'Check this step.', 'pattern': 'Arithmetic slip', 'concept': 'Algebra'}]})).spot(page, nb());
+    expect(f.length, 1);
+    expect(f.first.pattern, 'Arithmetic slip');
+  });
+
+  test('simulation with unplottable formula is rejected', () async {
+    expect(() => Coach(fake({'title': 't', 'expr': 'foo(x)', 'params': []})).simulate('x', ''), throwsA(isA<AiException>()));
+    final s = await Coach(fake({'title': 't', 'expr': 'a*x', 'params': [{'name': 'a', 'min': 0, 'max': 5, 'value': 2}]})).simulate('x', '');
+    expect(s.params.first.value, 2);
+  });
+
+  test('bad key surfaces a friendly error', () async {
+    final ai = Ai(AiConfig(key: 'k'), client: MockClient((_) async => http.Response('no', 401)));
+    expect(() => ai.json('s', 'u'), throwsA(isA<AiException>()));
+  });
+}

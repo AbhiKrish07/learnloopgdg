@@ -1,0 +1,140 @@
+import 'dart:async';
+import 'dart:convert';
+import 'package:flutter/foundation.dart';
+import 'package:hive_ce/hive.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'models.dart';
+
+const levelNames = ['NEXT', 'EXPOSED', 'FAMILIAR', 'UNDERSTOOD', 'APPLIED'];
+
+class Store extends ChangeNotifier {
+  Store(this._p, this._db, this.userId) {
+    cfg = AiConfig(
+      provider: _p.getString('provider') ?? 'Groq',
+      key: _p.getString('key') ?? '',
+      model: _p.getString('model') ?? '',
+      baseUrl: _p.getString('baseUrl') ?? '',
+      visionModel: _p.getString('visionModel') ?? '',
+    );
+    nudge = _p.getInt('nudge') ?? 1;
+    palm = _p.getBool('palm') ?? false;
+    consent = _p.getBool('consent') ?? false;
+    for (final a in agentNames) { agents[a] = _p.getBool('agent_$a') ?? a != 'Recall'; }
+    try {
+      final d = jsonDecode(_db.get('data:$userId') ?? '{}') as Map;
+      notebooks = [for (final n in (d['notebooks'] as List? ?? [])) Notebook.fromJson(n)];
+      evidence = [for (final e in (d['evidence'] as List? ?? [])) Evidence.fromJson(e)];
+      course = [for (final c in (d['course'] as List? ?? [])) CourseItem.fromJson(c)];
+      courseGoal = d['goal'] ?? '';
+    } catch (_) {}
+  }
+  final SharedPreferences _p;
+  final Box<String> _db; // notebooks, evidence and course live here, one record per account
+  final String userId;
+  static const agentNames = ['Spotter', 'Coach', 'Visualizer', 'Wonder', 'Recall', 'Sources'];
+  late AiConfig cfg;
+  late int nudge; // 0 quiet, 1 normal, 2 eager
+  late bool palm, consent;
+  final Map<String, bool> agents = {};
+  List<Notebook> notebooks = [];
+  List<Evidence> evidence = [];
+  List<CourseItem> course = [];
+  String courseGoal = '';
+  Timer? _t;
+
+  bool get seenSetup => _p.getBool('seenSetup') ?? false;
+  Future<void> markSetupSeen() => _p.setBool('seenSetup', true);
+  Duration get pause => Duration(milliseconds: const [5000, 2500, 1200][nudge]);
+
+  Future<void> saveConfig(AiConfig c) async {
+    cfg = c;
+    await _p.setString('provider', c.provider);
+    await _p.setString('key', c.key.trim());
+    await _p.setString('model', c.model.trim());
+    await _p.setString('baseUrl', c.baseUrl.trim());
+    await _p.setString('visionModel', c.visionModel.trim());
+    await markSetupSeen();
+    notifyListeners();
+  }
+
+  Future<void> setPref(String k, Object v) async {
+    if (k == 'nudge') { nudge = v as int; await _p.setInt(k, v); }
+    if (k == 'palm') { palm = v as bool; await _p.setBool(k, v); }
+    if (k == 'consent') { consent = v as bool; await _p.setBool(k, v); }
+    if (k.startsWith('agent_')) { agents[k.substring(6)] = v as bool; await _p.setBool(k, v); }
+    notifyListeners();
+  }
+
+  Notebook add(String title, String subject) {
+    final n = Notebook(id: newId('nb'), title: title, subject: subject, concept: title, color: notebooks.length % 5);
+    notebooks.insert(0, n);
+    changed();
+    return n;
+  }
+
+  void remove(Notebook n) { notebooks.remove(n); changed(); }
+
+  void log(String kind, String concept, String text) {
+    evidence.insert(0, Evidence(kind, concept.isEmpty ? 'General' : concept, text));
+    changed();
+  }
+
+  /// Debounced save so typing and drawing stay smooth.
+  void changed() {
+    notifyListeners();
+    _t?.cancel();
+    _t = Timer(const Duration(milliseconds: 500), flush);
+  }
+
+  Future<void> flush() => _db.put('data:$userId', jsonEncode({
+        'notebooks': notebooks.map((n) => n.toJson()).toList(),
+        'evidence': evidence.take(500).map((e) => e.toJson()).toList(),
+        'course': course.map((c) => c.toJson()).toList(),
+        'goal': courseGoal,
+      }));
+
+  Future<void> wipe() async {
+    notebooks = []; evidence = []; course = []; courseGoal = '';
+    await flush();
+    notifyListeners();
+  }
+
+  // ── Mastery: from what was proved, never from time spent ──
+  double points(String concept) {
+    final c = concept.toLowerCase();
+    var s = 0.0;
+    final pages = <String>{};
+    for (final e in evidence) {
+      if (e.concept.toLowerCase() != c) continue;
+      switch (e.kind) {
+        case 'retest_pass': s += 2;
+        case 'fixed': s += 1;
+        case 'retest_fail': s += .3;
+        case 'slip': s += .2;
+        case 'page': if (pages.add(e.text) && pages.length <= 4) s += .5;
+      }
+    }
+    return s;
+  }
+
+  int level(String concept) {
+    final p = points(concept);
+    if (p <= 0) return 0;
+    return p >= 6 ? 4 : p >= 3.5 ? 3 : p >= 1.5 ? 2 : 1;
+  }
+
+  List<String> get concepts {
+    final seen = <String>[];
+    for (final e in evidence) { if (!seen.any((s) => s.toLowerCase() == e.concept.toLowerCase())) seen.add(e.concept); }
+    for (final n in notebooks) { if (n.concept.isNotEmpty && !seen.any((s) => s.toLowerCase() == n.concept.toLowerCase())) seen.add(n.concept); }
+    return seen;
+  }
+
+  Map<String, int> get patterns {
+    final m = <String, int>{};
+    for (final n in notebooks) {
+      for (final p in n.pages) { for (final f in p.flags) { if (f.pattern.isNotEmpty && f.status != 'dismissed' && f.status != 'disputed') m[f.pattern] = (m[f.pattern] ?? 0) + 1; } }
+    }
+    return m;
+  }
+}
