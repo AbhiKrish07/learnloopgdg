@@ -148,11 +148,18 @@ class Evidence {
   factory Evidence.fromJson(Map j) => Evidence(j['k'], j['c'], j['t'], DateTime.tryParse(j['at'] ?? ''));
 }
 
+/// One level of a course: it belongs to a unit, teaches one concept, and ends with questions.
 class CourseItem {
-  CourseItem(this.title, this.kind, this.module);
-  final String title, kind, module; // kind: CONCEPT SIMULATION RETEST
-  Map<String, dynamic> toJson() => {'t': title, 'k': kind, 'm': module};
-  factory CourseItem.fromJson(Map j) => CourseItem(j['t'], j['k'], j['m']);
+  CourseItem(this.title, this.module, {this.summary = '', this.concept = '', List<Map<String, dynamic>>? questions, this.score = -1, this.total = 0})
+      : questions = questions ?? [];
+  final String title, module, summary;
+  String concept; // the short lesson text, written when the level is first opened
+  final List<Map<String, dynamic>> questions;
+  int score, total; // correct answers on the best attempt; -1 means not played yet
+  bool get loaded => questions.isNotEmpty;
+  bool get done => score >= 0 && total > 0 && score / total >= .6;
+  Map<String, dynamic> toJson() => {'t': title, 'm': module, 's': summary, 'c': concept, 'q': questions, 'sc': score, 'n': total};
+  factory CourseItem.fromJson(Map j) => CourseItem(j['t'], j['m'] ?? '', summary: j['s'] ?? '', concept: j['c'] ?? '', questions: [for (final q in (j['q'] as List? ?? [])) Map<String, dynamic>.from(q)], score: j['sc'] ?? -1, total: j['n'] ?? 0);
 }
 
 /// Google Gemini (through its OpenAI-compatible endpoint) is the only provider. The student supplies the key.

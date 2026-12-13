@@ -13,6 +13,7 @@ Notebook nb() => Notebook(id: 'n', title: 'Memory', sources: [
     ]);
 
 void main() {
+  courseTests();
   test('expression evaluator', () {
     expect(Expr('2x+3').eval({'x': 4}), 11);
     expect(Expr('a*x^2').eval({'a': 2, 'x': 3}), 18);
@@ -61,5 +62,23 @@ void main() {
   test('bad key surfaces a friendly error', () async {
     final ai = Ai(AiConfig(key: "k"), client: MockClient((_) async => http.Response('no', 401)));
     expect(() => ai.json('s', 'u'), throwsA(isA<AiException>()));
+  });
+}
+
+void courseTests() {
+  test('course outline and lesson are built from a title and validated', () async {
+    final c = Coach(fake({'units': [{'name': 'Basics', 'levels': [{'title': 'Slope', 'summary': 's'}, {'title': 'Rates', 'summary': 'r'}]}]}));
+    final items = await c.course('Calculus', 'Beginner', 'Steady', '');
+    expect(items.length, 2);
+    expect(items.first.module, startsWith('Unit 1'));
+    final lesson = Coach(fake({'concept': 'A lesson.', 'questions': [
+      {'type': 'mcq', 'q': 'a?', 'options': ['x', 'y'], 'answer': 1, 'why': ''},
+      {'type': 'mcq', 'q': 'bad', 'options': ['x', 'y'], 'answer': 7},
+      {'type': 'mcq', 'q': 'b?', 'options': ['x', 'y'], 'answer': 0},
+      {'type': 'fill', 'q': 'c?', 'answers': ['6']},
+    ]}));
+    await lesson.fillLesson(items.first, 'Calculus');
+    expect(items.first.questions.length, 3);
+    expect(items.first.concept, 'A lesson.');
   });
 }

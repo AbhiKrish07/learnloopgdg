@@ -82,6 +82,38 @@ class Store extends ChangeNotifier {
     return n;
   }
 
+  /// A sample course whose first levels are already written, so the path can be played without a key.
+  void loadDemoCourse() {
+    List<Map<String, dynamic>> mcq(List<List<Object>> r) => [for (final e in r) {'type': 'mcq', 'q': e[0], 'options': e[1], 'answer': e[2], 'why': e[3]}];
+    courseGoal = 'Calculus basics';
+    course = [
+      CourseItem('What a derivative measures', 'Unit 1 · Rates of change', summary: 'Slope at a point',
+          concept: 'A derivative tells you how fast a quantity is changing at one exact moment. If a car\'s position is f(t), its derivative f\'(t) is its speed. Graphically, the derivative is the slope of the line that just touches the curve at that point. For f(x) = x squared, the slope at x = 3 is 6, so the curve is rising six units for every one unit you move right.',
+          questions: [
+            ...mcq([
+              ['The derivative of a position function gives…', ['Acceleration only', 'Speed (rate of change)', 'Total distance', 'The area under the curve'], 1, 'The derivative is the instantaneous rate of change; for position it is speed.'],
+              ['Graphically, f\'(a) is the…', ['Height of the curve at a', 'Area up to a', 'Slope of the tangent at a', 'Length of the curve'], 2, 'The tangent line just touches the curve; its slope is the derivative.'],
+              ['If the derivative is negative at a point, the function is…', ['Increasing', 'Decreasing', 'Constant', 'Undefined'], 1, 'A negative slope means the curve is going down.'],
+            ]),
+            {'type': 'fill', 'q': 'For f(x) = x squared, what is the slope at x = 3?', 'answers': ['6'], 'why': 'f\'(x) = 2x, so f\'(3) = 6.'},
+          ], ),
+      CourseItem('The power rule', 'Unit 1 · Rates of change', summary: 'Differentiate x to the n',
+          concept: 'The power rule says the derivative of x to the n is n times x to the (n minus 1). Bring the exponent down in front, then reduce the exponent by one. So the derivative of x cubed is 3 x squared, and the derivative of x to the 5 is 5 x to the 4. A constant multiplier just comes along: the derivative of 4 x squared is 8 x.',
+          questions: [
+            ...mcq([
+              ['d/dx of x^3 is…', ['x^2', '3x^2', '3x^3', 'x^4 / 4'], 1, 'Bring down 3, lower the exponent to 2.'],
+              ['d/dx of 4x^2 is…', ['4x', '8x', '2x', '8x^2'], 1, '4 times 2x equals 8x.'],
+              ['d/dx of x^5 is…', ['5x^4', '4x^5', 'x^4', '5x^5'], 0, 'n x^(n-1) with n = 5.'],
+            ]),
+            {'type': 'fill', 'q': 'What is the derivative of x^4 at x = 1? (a number)', 'answers': ['4'], 'why': '4x^3 at x = 1 is 4.'},
+          ]),
+      CourseItem('Why the chain rule exists', 'Unit 2 · Compositions', summary: 'Derivatives of nested functions'),
+      CourseItem('Using the chain rule', 'Unit 2 · Compositions', summary: 'Outer times inner'),
+      CourseItem('Chain rule and backpropagation', 'Unit 2 · Compositions', summary: 'Gradients through a graph'),
+    ];
+    changed();
+  }
+
   void remove(Notebook n) { notebooks.remove(n); changed(); }
 
   void log(String kind, String concept, String text) {

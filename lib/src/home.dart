@@ -4,8 +4,8 @@ import 'dart:convert';
 import 'auth.dart';
 import 'coach.dart';
 import 'gate.dart';
-import 'models.dart';
 import 'notebook.dart';
+import 'path.dart';
 import 'services.dart';
 import 'settings.dart';
 import 'store.dart';
@@ -156,60 +156,6 @@ class Growth extends StatelessWidget {
           Text('Recent proof', style: serif(26)),
           const SizedBox(height: 10),
           for (final e in s.evidence.take(12)) Padding(padding: const EdgeInsets.only(bottom: 6), child: Text('${e.kind.replaceAll('_', ' ')} · ${e.concept}${e.text.isNotEmpty && e.kind != 'page' ? ' · ${e.text}' : ''}', style: const TextStyle(color: C.mute))),
-        ],
-      ])),
-    );
-  }
-}
-
-class PathView extends StatefulWidget {
-  const PathView(this.s, {super.key});
-  final Store s;
-  @override
-  State<PathView> createState() => _PathViewState();
-}
-
-class _PathViewState extends State<PathView> {
-  final goal = TextEditingController();
-  String level = 'Beginner', pace = 'Steady';
-  bool busy = false;
-  Store get s => widget.s;
-
-  Future<void> _make() async {
-    if (goal.text.trim().isEmpty || !await aiReady(context, s)) return;
-    setState(() => busy = true);
-    final mat = s.notebooks.map((n) => '${n.title}: ${n.noteText}').join('\n').trim();
-    final items = await guarded(context, () => Coach(Ai(s.cfg)).course(goal.text.trim(), level, pace, mat));
-    if (items != null) { s.course = items; s.courseGoal = goal.text.trim(); s.changed(); }
-    if (mounted) setState(() => busy = false);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final mods = <String, List<CourseItem>>{};
-    for (final c in s.course) { mods.putIfAbsent(c.module, () => []).add(c); }
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
-      child: Centered(max: 860, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('Path', style: h1(38)),
-        const SizedBox(height: 16),
-        NbCard(shadow: false, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Lb('Course maker'),
-          const SizedBox(height: 8),
-          NbField(controller: goal, hint: 'What do you want to learn?'),
-          const SizedBox(height: 12),
-          Wrap(spacing: 14, runSpacing: 10, children: [
-            Seg<String>(options: const {'Beginner': 'Beginner', 'Some': 'Some', 'Advanced': 'Advanced'}, value: level, onChanged: (v) => setState(() => level = v)),
-            Seg<String>(options: const {'Relaxed': 'Relaxed', 'Steady': 'Steady', 'Intense': 'Intense'}, value: pace, onChanged: (v) => setState(() => pace = v)),
-          ]),
-          const SizedBox(height: 14),
-          NbBtn('Build my course', busy: busy, onTap: _make),
-        ])),
-        const SizedBox(height: 22),
-        if (s.course.isEmpty) const Text('No course yet.', style: TextStyle(color: C.mute)),
-        for (final m in mods.entries) ...[
-          Padding(padding: const EdgeInsets.only(top: 8, bottom: 8), child: Lb(m.key)),
-          for (final it in m.value) Padding(padding: const EdgeInsets.only(bottom: 8), child: NbRow(child: Row(children: [Expanded(child: Text(it.title, style: const TextStyle(fontWeight: FontWeight.w600))), NbChip(it.kind.toLowerCase(), fill: it.kind == 'RETEST' ? C.slip : C.panel)]))),
         ],
       ])),
     );

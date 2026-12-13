@@ -473,24 +473,50 @@ class Coach {
     return {'correct': d['correct'] == true, 'feedback': d['feedback'] ?? ''};
   }
 
-  Future<List<CourseItem>> course(String goal, String level, String pace, String material) async {
+  /// A course outline built from the title alone (your notes are used only if they help): units of levels.
+  Future<List<CourseItem>> course(String title, String level, String pace, String material) async {
+    final levels = pace == 'Relaxed' ? '3' : pace == 'Intense' ? '5' : '4';
     final d = await ai.json(
-      'Plan a short course. 2 to 4 modules, each with 3 to 5 items in learning order. Item kind is CONCEPT, SIMULATION or RETEST. Use short item titles. Schema: {"modules":[{"name":"","items":[{"title":"","kind":"CONCEPT"}]}]}',
-      'Goal: $goal\nLevel: $level\nPace: $pace\n<notes>\n${material.length > 3000 ? material.substring(0, 3000) : material}\n</notes>',
+      'Design a short course called "$title" for a $level learner, like a Duolingo path. 3 to 4 units in learning order, each with $levels levels. '
+      'Each level teaches ONE concept; use plain, specific titles (not "Introduction to ..."), and give a one-line summary. Schema: {"units":[{"name":"","levels":[{"title":"","summary":""}]}]}',
+      'Course title: $title\n<notes>\n${material.length > 2000 ? material.substring(0, 2000) : material}\n</notes>',
     );
     final out = <CourseItem>[];
-    var mi = 0;
-    for (final mod in (d['modules'] as List? ?? [])) {
-      if (mod is! Map) continue;
-      mi++;
-      for (final it in (mod['items'] as List? ?? [])) {
-        if (it is! Map || it['title'] is! String) continue;
-        final k = '${it['kind']}'.toUpperCase();
-        out.add(CourseItem(it['title'], const ['CONCEPT', 'SIMULATION', 'RETEST'].contains(k) ? k : 'CONCEPT', 'Module $mi · ${mod['name'] ?? ''}'.trim()));
+    var u = 0;
+    for (final unit in (d['units'] as List? ?? [])) {
+      if (unit is! Map) continue;
+      u++;
+      for (final lv in (unit['levels'] as List? ?? [])) {
+        if (lv is! Map || lv['title'] is! String) continue;
+        out.add(CourseItem(lv['title'], 'Unit $u · ${unit['name'] ?? ''}'.trim(), summary: '${lv['summary'] ?? ''}'));
       }
     }
-    if (out.isEmpty) throw AiException('No course came back. Try a clearer goal.');
+    if (out.isEmpty) throw AiException('No course came back. Try a clearer title.');
     return out;
+  }
+
+  /// The lesson text and practice questions for one level, written when the learner opens it.
+  Future<void> fillLesson(CourseItem it, String courseTitle) async {
+    final d = await ai.json(
+      'Teach one concept for a course called "$courseTitle". Level: "${it.title}" (${it.summary}). '
+      'Write "concept": a clear lesson of 90 to 140 words with one concrete example, plain text. '
+      'Then write 6 questions that test it, easy to harder: 4 multiple choice (type "mcq", 4 options, "answer" is the 0-based index of the correct option) and 2 short answers (type "fill", "answers" lists accepted answers in lower case, one or two words or a number). '
+      'Every question has a one-line "why". Schema: {"concept":"","questions":[{"type":"mcq","q":"","options":["","","",""],"answer":0,"why":""},{"type":"fill","q":"","answers":[""],"why":""}]}',
+      'Go.',
+    );
+    final qs = <Map<String, dynamic>>[];
+    for (final q in (d['questions'] as List? ?? [])) {
+      if (q is! Map || q['q'] is! String) continue;
+      if (q['type'] == 'fill' && q['answers'] is List && (q['answers'] as List).isNotEmpty) {
+        qs.add({'type': 'fill', 'q': q['q'], 'answers': [for (final a in q['answers']) '$a'.toLowerCase().trim()], 'why': q['why'] ?? ''});
+      } else if (q['options'] is List && (q['options'] as List).length >= 2 && q['answer'] is num && (q['answer'] as num).toInt() >= 0 && (q['answer'] as num).toInt() < (q['options'] as List).length) {
+        qs.add({'type': 'mcq', 'q': q['q'], 'options': [for (final o in q['options']) '$o'], 'answer': (q['answer'] as num).toInt(), 'why': q['why'] ?? ''});
+      }
+    }
+    final text = (d['concept'] as String? ?? '').trim();
+    if (qs.length < 3 || text.isEmpty) throw AiException('The lesson did not come back whole. Try again.');
+    it.concept = text;
+    it.questions..clear()..addAll(qs);
   }
 
   // ─────────── NotebookLM-style artifacts, grounded in sources and notes ───────────

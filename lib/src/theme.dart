@@ -145,7 +145,7 @@ class NbChip extends StatelessWidget {
           color: Colors.transparent,
           borderRadius: BorderRadius.circular(99),
           clipBehavior: Clip.antiAlias,
-          child: InkWell(onTap: onTap, child: Container(constraints: const BoxConstraints(minHeight: 40), padding: const EdgeInsets.symmetric(horizontal: 16), alignment: Alignment.center, child: Text(label, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: fill == null && on ? Colors.white : C.ink)))),
+          child: InkWell(onTap: onTap, child: Container(constraints: const BoxConstraints(minHeight: 40), padding: const EdgeInsets.symmetric(horizontal: 16), child: Row(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [Text(label, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: fill == null && on ? Colors.white : C.ink))]))),
         ),
       );
 }
