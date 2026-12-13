@@ -161,8 +161,10 @@ class AiConfig {
       : key = (key == null || key.isEmpty) ? const String.fromEnvironment('GROQ_API_KEY') : key;
   final String key;
   static const provider = 'Groq';
+  /// Tolerates a pasted key with spaces, quotes or a leading "Bearer ".
+  String get cleanKey => key.trim().replaceFirst(RegExp('^Bearer ', caseSensitive: false), '').replaceAll('"', '').replaceAll("'", '').trim();
   String get url => 'https://api.groq.com/openai/v1';
   String get modelName => const String.fromEnvironment('GROQ_MODEL', defaultValue: 'openai/gpt-oss-20b');
   String get visionName => const String.fromEnvironment('GROQ_VISION_MODEL', defaultValue: 'meta-llama/llama-4-scout-17b-16e-instruct');
-  bool get ready => key.trim().isNotEmpty;
+  bool get ready => cleanKey.isNotEmpty;
 }

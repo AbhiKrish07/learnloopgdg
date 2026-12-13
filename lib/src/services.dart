@@ -44,9 +44,13 @@ class Ai {
     for (var attempt = 0; attempt < 3; attempt++) {
       try {
         final r = await _http
-            .post(uri, headers: {'Authorization': 'Bearer ${cfg.key.trim()}', 'Content-Type': 'application/json'}, body: body)
+            .post(uri, headers: {'Authorization': 'Bearer ${cfg.cleanKey}', 'Content-Type': 'application/json'}, body: body)
             .timeout(const Duration(seconds: 90));
-        if (r.statusCode == 401 || r.statusCode == 403) throw AiException('The provider rejected your API key. Check GROQ_API_KEY in your .env.');
+        if (r.statusCode == 401 || r.statusCode == 403) {
+          var detail = '';
+          try { detail = jsonDecode(r.body)['error']['message'] ?? ''; } catch (_) {}
+          throw AiException(r.statusCode == 401 ? 'Groq rejected the API key. Paste it again in Settings (it starts with gsk_). $detail'.trim() : 'Groq refused the request (${r.statusCode}). $detail'.trim());
+        }
         if (r.statusCode == 429 || r.statusCode >= 500) {
           last = AiException(r.statusCode == 429 ? 'The provider is rate limiting you. Wait a moment and try again.' : 'The provider had a problem (${r.statusCode}).');
           await Future.delayed(Duration(seconds: 2 * (attempt + 1)));
