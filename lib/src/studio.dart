@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'docview.dart';
 import 'gate.dart';
 import 'models.dart';
+import 'notebook_chat.dart';
 import 'services.dart';
 import 'store.dart';
 import 'theme.dart';
@@ -29,9 +30,9 @@ class StudioView extends StatefulWidget {
 class _StudioViewState extends State<StudioView> {
   Store get s => widget.store;
   Notebook get nb => widget.nb;
-  final q = TextEditingController(), ask = TextEditingController(), pasteT = TextEditingController(), pasteB = TextEditingController();
+  final q = TextEditingController(), pasteT = TextEditingController(), pasteB = TextEditingController();
   List<Paper> results = [];
-  bool searching = false, asking = false;
+  bool searching = false;
   String? making;
   Artifact? open;
 
@@ -66,17 +67,60 @@ class _StudioViewState extends State<StudioView> {
     if (mounted) setState(() => making = null);
   }
 
-  Future<void> _ask() async {
-    final text = ask.text.trim();
-    if (text.isEmpty || asking) return;
-    if (!await aiReady(context, s)) return;
-    ask.clear();
-    nb.chat.add(Msg('user', text));
-    setState(() => asking = true);
-    final m = await guarded(context, () => Coach(Ai(s.cfg)).ask(nb, text));
-    if (m != null) nb.chat.add(m);
-    s.changed();
-    if (mounted) setState(() => asking = false);
+  Future<void> _editMemory() async {
+    var draft = nb.memory;
+    final result = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('AI memory'),
+        scrollable: true,
+        content: SizedBox(
+          width: 440,
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Text('Save facts for this notebook on this device. With your permission, Coach and Studio can send them to your AI provider.'),
+            const SizedBox(height: 14),
+            TextFormField(
+              initialValue: draft,
+              autofocus: true,
+              minLines: 3,
+              maxLines: 6,
+              maxLength: 1000,
+              decoration: const InputDecoration(
+                border: OutlineInputBorder(),
+                labelText: 'Notebook facts',
+                hintText: 'Our lab uses g = 9.8 m/s².',
+              ),
+              onChanged: (value) => draft = value,
+            ),
+            const Text('Save an empty field to remove this memory. Earlier chats and study materials keep their own copies.'),
+          ]),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          NbBtn('Save', small: true, onTap: () => Navigator.pop(ctx, draft.trim())),
+        ],
+      ),
+    );
+    if (!mounted || result == null || result == nb.memory) return;
+    await guarded(context, () => s.saveMemory(nb, result));
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _clearChat() async {
+    final clear = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Clear this notebook’s chat?'),
+        content: const Text('This removes the conversation from Coach and Studio on this device. Your AI memory and notes stay saved.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          NbBtn('Clear', small: true, onTap: () => Navigator.pop(ctx, true)),
+        ],
+      ),
+    );
+    if (mounted && clear == true && !s.asking(nb)) {
+      await guarded(context, () => s.clearChat(nb));
+    }
   }
 
   @override
@@ -101,9 +145,19 @@ class _StudioViewState extends State<StudioView> {
   }
 
   Widget _sources() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        NbCard(shadow: false, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Lb('AI memory'),
+          const SizedBox(height: 8),
+          Text(nb.memory.isEmpty
+              ? 'Save facts for Coach and Studio to use in this notebook.'
+              : nb.memory, style: const TextStyle(height: 1.4)),
+          const SizedBox(height: 12),
+          NbBtn(nb.memory.isEmpty ? 'Add memory' : 'Edit memory', small: true, icon: Icons.edit_outlined, onTap: _editMemory),
+        ])),
+        const SizedBox(height: 20),
         Text('Sources', style: serif(30)),
         const SizedBox(height: 4),
-        const Text('Everything the AI says here is built only from these and your own notes.', style: TextStyle(color: C.mute, height: 1.4)),
+        const Text('Studio uses your sources, notes and saved memory.', style: TextStyle(color: C.mute, height: 1.4)),
         const SizedBox(height: 14),
         NbCard(shadow: false, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const Lb('Find papers'),
@@ -148,9 +202,15 @@ class _StudioViewState extends State<StudioView> {
         const SizedBox(height: 24),
         Text('Ask your sources', style: serif(26)),
         const SizedBox(height: 10),
-        for (final m in nb.chat.takeLast(8)) Padding(padding: const EdgeInsets.only(bottom: 10), child: NbCard(shadow: false, color: m.role == 'user' ? C.slip : C.panel, padding: const EdgeInsets.all(14), child: m.role == 'user' ? Text(m.text, style: const TextStyle(fontWeight: FontWeight.w600)) : Cited(m.text, m.refs, style: const TextStyle(fontSize: 15, height: 1.6)))),
-        if (asking) const Padding(padding: EdgeInsets.all(8), child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.5, color: C.ink))),
-        Row(children: [Expanded(child: NbField(controller: ask, hint: 'Ask a question', onSubmitted: (_) => _ask())), const SizedBox(width: 8), NbBtn('', icon: Icons.arrow_upward_rounded, onTap: asking ? null : _ask)]),
+        NotebookHistory(s, nb),
+        AskBar(s, nb),
+        ListenableBuilder(
+          listenable: s,
+          builder: (_, _) => nb.chat.isEmpty ? const SizedBox.shrink() : Align(
+            alignment: Alignment.centerRight,
+            child: TextButton(onPressed: s.asking(nb) ? null : _clearChat, child: const Text('Clear chat')),
+          ),
+        ),
         if (nb.artifacts.isNotEmpty) ...[
           const SizedBox(height: 24),
           Text('Saved', style: serif(26)),

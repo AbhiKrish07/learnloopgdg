@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'docview.dart';
 import 'gate.dart';
 import 'models.dart';
+import 'notebook_chat.dart';
 import 'services.dart';
 import 'sim.dart';
 import 'store.dart';
@@ -31,15 +32,14 @@ class CoachPanel extends StatefulWidget {
 class CoachPanelState extends State<CoachPanel> {
   String chip = 'Spotter';
   final cards = <_Card>[];
-  final input = TextEditingController();
   bool busy = false;
 
   Coach get _coach => Coach(Ai(widget.store.cfg));
-  String get _context => '${widget.nb.noteText}\n${widget.page.text}';
+  String get _context => widget.nb.studyContext;
 
   /// Called by the notebook: run an action on the selected text.
   Future<void> run(String action, String text) async {
-    if (!await aiReady(context, widget.store)) return;
+    if (!await aiReady(context, widget.store) || !mounted) return;
     setState(() { busy = true; chip = action == 'wonder' ? 'Wonder' : action == 'simulate' ? 'Visualize' : action == 'quiz' ? 'Recall' : chip; });
     await guarded(context, () async {
       switch (action) {
@@ -52,34 +52,13 @@ class CoachPanelState extends State<CoachPanel> {
     if (mounted) setState(() => busy = false);
   }
 
-  Future<void> _ask() async {
-    final q = input.text.trim();
-    if (q.isEmpty || busy) return;
-    if (!await aiReady(context, widget.store)) return;
-    input.clear();
-    if (chip == 'Visualize') { await run('simulate', q); return; }
-    setState(() => busy = true);
-    await guarded(context, () async {
-      final nb = widget.nb;
-      final ev = evidenceFor(nb);
-      if (ev.isEmpty && widget.page.text.trim().length > 20) {
-        final r = await Coach(Ai(widget.store.cfg)).explain(q, _context);
-        cards.insert(0, _Card('text', r, q));
-      } else {
-        final m = await _coach.ask(nb, q);
-        cards.insert(0, _Card('answer', m, q));
-      }
-    });
-    if (mounted) setState(() => busy = false);
-  }
-
   @override
   Widget build(BuildContext context) {
     final s = widget.store;
     final open = widget.page.flags.where((f) => f.status == 'open').toList();
-    final chips = [if (s.agents['Spotter']!) 'Spotter', if (s.agents['Wonder']!) 'Wonder', if (s.agents['Visualizer']!) 'Visualize', if (s.agents['Recall']!) 'Recall'];
+    final chips = ['Ask', if (s.agents['Spotter']!) 'Spotter', if (s.agents['Wonder']!) 'Wonder', if (s.agents['Visualizer']!) 'Visualize', if (s.agents['Recall']!) 'Recall'];
     if (!chips.contains(chip) && chips.isNotEmpty) chip = chips.first;
-    final shown = cards.where((c) => switch (chip) { 'Wonder' => c.kind == 'questions', 'Visualize' => c.kind == 'sim', 'Recall' => c.kind == 'quiz', _ => c.kind == 'text' || c.kind == 'answer' }).toList();
+    final shown = cards.where((c) => switch (chip) { 'Wonder' => c.kind == 'questions', 'Visualize' => c.kind == 'sim', 'Recall' => c.kind == 'quiz', _ => c.kind == 'text' }).toList();
     return Container(
       constraints: const BoxConstraints(maxHeight: 640),
       decoration: BoxDecoration(color: C.panel, borderRadius: BorderRadius.circular(18), border: Border.all(color: C.ink, width: 2.5), boxShadow: const [BoxShadow(color: C.ink, offset: Offset(6, 6))]),
@@ -97,7 +76,8 @@ class CoachPanelState extends State<CoachPanel> {
         ),
         SingleChildScrollView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 16), child: Row(children: [for (final c in chips) Padding(padding: const EdgeInsets.only(right: 8, bottom: 6), child: NbChip(c, on: chip == c, onTap: () => setState(() => chip = c)))])),
         Flexible(
-          child: ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(16, 8, 16, 8), children: [
+          child: ListView(reverse: chip == 'Ask', shrinkWrap: true, padding: const EdgeInsets.fromLTRB(16, 8, 16, 8), children: [
+            if (chip == 'Ask') NotebookHistory(s, widget.nb),
             if (chip == 'Spotter') ...[
               if (open.isEmpty)
                 Padding(padding: const EdgeInsets.only(bottom: 12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -116,11 +96,11 @@ class CoachPanelState extends State<CoachPanel> {
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
-          child: Row(children: [
-            Expanded(child: NbField(controller: input, hint: chip == 'Visualize' ? 'Say what to visualise' : 'Ask about your notes and sources', onSubmitted: (_) => _ask())),
-            const SizedBox(width: 8),
-            NbBtn('', icon: Icons.arrow_upward_rounded, onTap: busy ? null : _ask),
-          ]),
+          child: AskBar(s, widget.nb,
+            busy: busy,
+            onAsk: () => setState(() => chip = 'Ask'),
+            onVisualize: chip == 'Visualize' ? (text) => run('simulate', text) : null,
+          ),
         ),
       ]),
     );
@@ -150,9 +130,6 @@ class CoachPanelState extends State<CoachPanel> {
     switch (c.kind) {
       case 'text':
         return NbCard(shadow: false, padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Lb(c.title.length > 40 ? '${c.title.substring(0, 40)}…' : c.title), const SizedBox(height: 6), Text(c.data as String, style: const TextStyle(height: 1.5))]));
-      case 'answer':
-        final m = c.data as Msg;
-        return NbCard(shadow: false, padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Lb(c.title), const SizedBox(height: 6), Cited(m.text, m.refs, style: const TextStyle(fontSize: 14, height: 1.55))]));
       case 'questions':
         return NbCard(shadow: false, padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Lb('Questions to think about'), for (final q in c.data as List<String>) Padding(padding: const EdgeInsets.only(top: 8), child: Text('• $q', style: const TextStyle(height: 1.45)))]));
       case 'sim':
@@ -216,9 +193,9 @@ class _HintSheetState extends State<_HintSheet> {
   static const labels = ['Give me a hint', 'Ask me a question', 'Show a similar example', 'Show the answer'];
 
   Future<void> _more() async {
-    if (!await aiReady(context, widget.store)) return;
+    if (!await aiReady(context, widget.store) || !mounted) return;
     setState(() => busy = true);
-    final t = await guarded(context, () => Coach(Ai(widget.store.cfg)).hint(widget.f, widget.f.hints.length + 1, '${widget.page.text}\n${widget.nb.noteText}'));
+    final t = await guarded(context, () => Coach(Ai(widget.store.cfg)).hint(widget.f, widget.f.hints.length + 1, '${widget.page.text}\n${widget.nb.studyContext}'));
     if (t != null) { widget.f.hints.add(t); widget.store.changed(); }
     if (mounted) setState(() => busy = false);
   }

@@ -121,7 +121,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 NbCard(shadow: false, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   const Lb('Writing'),
                   _toggle('Palm rejection', 'Ignore finger touches while drawing so only a stylus or mouse writes.', s.palm, (v) async { await s.setPref('palm', v); setState(() {}); }),
-                  _toggle('Allow AI to read my work', 'Sends page text, sources and handwriting images to ${s.cfg.provider} when you use AI features.', s.consent, (v) async { await s.setPref('consent', v); setState(() {}); }),
+                  _toggle('Allow AI to read my work', 'May send notes, sources, notebook memory, questions, recent chat and handwriting images to ${s.cfg.provider} when you use AI features.', s.consent, (v) async { await s.setPref('consent', v); setState(() {}); }),
                 ])),
                 const SizedBox(height: 22),
                 NbBtn('Delete all notebooks on this device', primary: false, onTap: () async {
@@ -131,7 +131,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ],
               if (widget.onSignOut != null) ...[const SizedBox(height: 14), NbBtn('Sign out', primary: false, onTap: widget.onSignOut)],
               const SizedBox(height: 22),
-              const Text('Privacy: AI features send the text of your pages and sources, and images of handwriting, to the provider above. Everything else stays on this device.', style: TextStyle(color: C.mute, fontSize: 13, height: 1.5)),
+              const Text('You can edit notebook memory and clear chat in Studio. Changes affect future requests. They cannot recall data already sent to a provider.', style: TextStyle(color: C.mute, fontSize: 13, height: 1.5)),
             ]),
           ),
         ),

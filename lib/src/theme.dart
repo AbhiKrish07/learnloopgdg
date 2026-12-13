@@ -8,6 +8,9 @@ class C {
   static const ink = Color(0xFF0B0B0B);
   static const mute = Color(0xFF5C5A4E);
   static const accent = Color(0xFFC47F5C);
+  // Darker than the decorative clay so white labels remain legible.
+  static const action = Color(0xFF95492D);
+  static const secondary = Color(0xFF47453B);
   static const green = Color(0xFF3E8E62);
   static const slip = Color(0xFFF5EDA8);
   static const warn = Color(0xFFF59E0B);
@@ -28,6 +31,14 @@ ThemeData buildTheme() {
     scaffoldBackgroundColor: C.bg,
     colorScheme: ColorScheme.fromSeed(seedColor: C.accent, primary: C.accent, surface: C.bg),
     textTheme: base.textTheme.apply(bodyColor: C.ink, displayColor: C.ink),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(
+        foregroundColor: Colors.white,
+        backgroundColor: C.secondary,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      ),
+    ),
     dividerColor: C.ink,
     splashFactory: NoSplash.splashFactory,
     snackBarTheme: SnackBarThemeData(
@@ -79,7 +90,7 @@ class NbRow extends StatelessWidget {
       );
 }
 
-/// Primary (`go`) and outline (`ol`) buttons.
+/// Primary and secondary actions.
 class NbBtn extends StatelessWidget {
   const NbBtn(this.label, {super.key, this.onTap, this.primary = true, this.icon, this.busy = false, this.small = false});
   final String label;
@@ -93,7 +104,7 @@ class NbBtn extends StatelessWidget {
       opacity: off ? .5 : 1,
       child: Container(
         decoration: BoxDecoration(
-          color: primary ? C.accent : Colors.transparent,
+          color: primary ? C.action : C.secondary,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: C.ink, width: 2.5),
           boxShadow: const [BoxShadow(color: C.ink, offset: Offset(3, 3))],
@@ -108,9 +119,9 @@ class NbBtn extends StatelessWidget {
               constraints: BoxConstraints(minHeight: small ? 40 : 48, minWidth: 48),
               padding: EdgeInsets.symmetric(horizontal: small ? 14 : 20),
               child: Row(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
-                if (busy) const Padding(padding: EdgeInsets.only(right: 10), child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2.5, color: C.ink)))
-                else if (icon != null) Padding(padding: const EdgeInsets.only(right: 8), child: Icon(icon, size: 18, color: C.ink)),
-                Flexible(child: Text(label, style: TextStyle(fontWeight: primary ? FontWeight.w700 : FontWeight.w500, fontSize: small ? 14 : 15, color: C.ink))),
+                if (busy) const Padding(padding: EdgeInsets.only(right: 10), child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white)))
+                else if (icon != null) Padding(padding: const EdgeInsets.only(right: 8), child: Icon(icon, size: 18, color: Colors.white)),
+                Flexible(child: Text(label, style: TextStyle(fontWeight: primary ? FontWeight.w700 : FontWeight.w500, fontSize: small ? 14 : 15, color: Colors.white))),
               ]),
             ),
           ),
@@ -129,7 +140,7 @@ class NbChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
         decoration: BoxDecoration(
-          color: fill ?? (on ? C.accent : C.panel),
+          color: onTap == null ? (fill ?? C.panel) : (on ? C.action : C.secondary),
           borderRadius: BorderRadius.circular(99),
           border: Border.all(color: C.ink, width: 2.5),
           boxShadow: const [BoxShadow(color: C.ink, offset: Offset(2, 2))],
@@ -138,7 +149,7 @@ class NbChip extends StatelessWidget {
           color: Colors.transparent,
           borderRadius: BorderRadius.circular(99),
           clipBehavior: Clip.antiAlias,
-          child: InkWell(onTap: onTap, child: Container(constraints: const BoxConstraints(minHeight: 40), padding: const EdgeInsets.symmetric(horizontal: 16), alignment: Alignment.center, child: Text(label, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: C.ink)))),
+          child: InkWell(onTap: onTap, child: Container(constraints: const BoxConstraints(minHeight: 40), padding: const EdgeInsets.symmetric(horizontal: 16), alignment: Alignment.center, child: Text(label, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: onTap == null ? C.ink : Colors.white)))),
         ),
       );
 }
@@ -217,10 +228,11 @@ class Seg<T> extends StatelessWidget {
               onTap: () => onChanged(e.key),
               child: Container(
                 constraints: const BoxConstraints(minHeight: 38),
-                padding: const EdgeInsets.symmetric(horizontal: 16),
+                margin: const EdgeInsets.symmetric(horizontal: 1),
+                padding: const EdgeInsets.symmetric(horizontal: 14),
                 alignment: Alignment.center,
-                decoration: BoxDecoration(color: e.key == value ? C.accent : Colors.transparent, borderRadius: BorderRadius.circular(7)),
-                child: Text(e.value, style: TextStyle(fontSize: 14, color: e.key == value ? C.ink : C.mute, fontWeight: e.key == value ? FontWeight.w700 : FontWeight.w400)),
+                decoration: BoxDecoration(color: e.key == value ? C.action : C.secondary, borderRadius: BorderRadius.circular(7)),
+                child: Text(e.value, style: TextStyle(fontSize: 14, color: Colors.white, fontWeight: e.key == value ? FontWeight.w700 : FontWeight.w400)),
               ),
             ),
         ]),

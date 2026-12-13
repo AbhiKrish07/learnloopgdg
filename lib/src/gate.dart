@@ -28,7 +28,7 @@ Future<bool> aiReady(BuildContext context, Store store, {bool ask = true}) async
     context: context,
     builder: (ctx) => AlertDialog(
       title: Text('Let LearnLoop read your work?', style: serif(24)),
-      content: Text('To check your notes, answer questions and build study material, the text of your pages and sources, and images of your handwriting, are sent to ${store.cfg.provider}. '
+      content: Text('To check your notes, answer questions and build study material, your notes, sources, notebook memory, questions, recent chat and handwriting images may be sent to ${store.cfg.provider}. '
           'Do not allow this for confidential or unpublished work. You can turn it off in Settings.'),
       actions: [
         TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Not now')),

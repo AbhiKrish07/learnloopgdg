@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'models.dart';
+import 'services.dart';
 
 const levelNames = ['NEXT', 'EXPOSED', 'FAMILIAR', 'UNDERSTOOD', 'APPLIED'];
 
@@ -18,7 +19,6 @@ class Store extends ChangeNotifier {
     );
     nudge = _p.getInt('nudge') ?? 1;
     palm = _p.getBool('palm') ?? false;
-    consent = _p.getBool('consent') ?? false;
     for (final a in agentNames) { agents[a] = _p.getBool('agent_$a') ?? a != 'Recall'; }
     try {
       final d = jsonDecode(_db.get('data:$userId') ?? '{}') as Map;
@@ -34,7 +34,8 @@ class Store extends ChangeNotifier {
   static const agentNames = ['Spotter', 'Coach', 'Visualizer', 'Wonder', 'Recall', 'Sources'];
   late AiConfig cfg;
   late int nudge; // 0 quiet, 1 normal, 2 eager
-  late bool palm, consent;
+  late bool palm;
+  bool get consent => cfg.url.isNotEmpty && _p.getString('consent:$userId') == cfg.url;
   final Map<String, bool> agents = {};
   List<Notebook> notebooks = [];
   List<Evidence> evidence = [];
@@ -60,7 +61,13 @@ class Store extends ChangeNotifier {
   Future<void> setPref(String k, Object v) async {
     if (k == 'nudge') { nudge = v as int; await _p.setInt(k, v); }
     if (k == 'palm') { palm = v as bool; await _p.setBool(k, v); }
-    if (k == 'consent') { consent = v as bool; await _p.setBool(k, v); }
+    if (k == 'consent') {
+      if (v == true && cfg.url.isNotEmpty) {
+        await _p.setString('consent:$userId', cfg.url);
+      } else {
+        await _p.remove('consent:$userId');
+      }
+    }
     if (k.startsWith('agent_')) { agents[k.substring(6)] = v as bool; await _p.setBool(k, v); }
     notifyListeners();
   }
@@ -79,6 +86,59 @@ class Store extends ChangeNotifier {
     changed();
   }
 
+  Future<void> saveMemory(Notebook nb, String text) async {
+    if (!notebooks.contains(nb)) throw StateError('Notebook unavailable');
+    final previous = nb.memory;
+    nb.memory = text.trim();
+    try {
+      await flush();
+    } catch (_) {
+      nb.memory = previous;
+      rethrow;
+    }
+    notifyListeners();
+  }
+
+  Future<void> clearChat(Notebook nb) async {
+    if (asking(nb) || !notebooks.contains(nb)) return;
+    final previous = nb.chat.toList();
+    nb.chat.clear();
+    try {
+      await flush();
+    } catch (_) {
+      nb.chat.insertAll(0, previous);
+      rethrow;
+    }
+    notifyListeners();
+  }
+
+  final _pending = <Notebook>{};
+  bool asking(Notebook nb) => _pending.contains(nb);
+
+  /// Both interfaces use the same history. Commit a complete turn only after
+  /// the provider answers so the current question is never sent twice.
+  Future<bool> askNotebook(Notebook nb, String question) async {
+    final text = question.trim();
+    if (!consent || !cfg.ready || !notebooks.contains(nb) ||
+        text.isEmpty || !_pending.add(nb)) return false;
+    notifyListeners();
+    try {
+      final answer = await Coach(Ai(cfg)).ask(nb, text);
+      if (!notebooks.contains(nb)) return false;
+      nb.chat.addAll([Msg('user', text), answer]);
+      try {
+        await flush();
+      } catch (_) {
+        nb.chat.removeRange(nb.chat.length - 2, nb.chat.length);
+        rethrow;
+      }
+      return true;
+    } finally {
+      _pending.remove(nb);
+      notifyListeners();
+    }
+  }
+
   /// Debounced save so typing and drawing stay smooth.
   void changed() {
     notifyListeners();
@@ -86,12 +146,15 @@ class Store extends ChangeNotifier {
     _t = Timer(const Duration(milliseconds: 500), flush);
   }
 
-  Future<void> flush() => _db.put('data:$userId', jsonEncode({
+  Future<void> flush() {
+    _t?.cancel();
+    return _db.put('data:$userId', jsonEncode({
         'notebooks': notebooks.map((n) => n.toJson()).toList(),
         'evidence': evidence.take(500).map((e) => e.toJson()).toList(),
         'course': course.map((c) => c.toJson()).toList(),
         'goal': courseGoal,
       }));
+  }
 
   Future<void> wipe() async {
     notebooks = []; evidence = []; course = []; courseGoal = '';

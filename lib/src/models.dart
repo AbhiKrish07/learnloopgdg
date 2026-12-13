@@ -116,10 +116,11 @@ class Msg {
 }
 
 class Notebook {
-  Notebook({required this.id, required this.title, this.subject = '', this.concept = '', this.color = 0, List<NbPage>? pages, List<Paper>? sources, List<Artifact>? artifacts, List<Msg>? chat, this.favorite = false, DateTime? created, DateTime? updated})
+  Notebook({required this.id, required this.title, this.subject = '', this.concept = '', this.memory = '', this.color = 0, List<NbPage>? pages, List<Paper>? sources, List<Artifact>? artifacts, List<Msg>? chat, this.favorite = false, DateTime? created, DateTime? updated})
       : pages = pages ?? [NbPage(id: newId('pg'))], sources = sources ?? [], artifacts = artifacts ?? [], chat = chat ?? [], created = created ?? DateTime.now(), updated = updated ?? DateTime.now();
   final String id;
   String title, subject, concept;
+  String memory;
   int color;
   final List<NbPage> pages;
   final List<Paper> sources;
@@ -130,9 +131,10 @@ class Notebook {
   DateTime updated;
 
   String get noteText => pages.map((p) => p.text.trim()).where((t) => t.isNotEmpty).join('\n\n');
-  Map<String, dynamic> toJson() => {'id': id, 'title': title, 'subject': subject, 'concept': concept, 'color': color, 'pages': pages.map((p) => p.toJson()).toList(), 'sources': sources.map((s) => s.toJson()).toList(),
+  String get studyContext => [memory.trim(), noteText].where((t) => t.isNotEmpty).join('\n\n');
+  Map<String, dynamic> toJson() => {'id': id, 'title': title, 'subject': subject, 'memory': memory, 'concept': concept, 'color': color, 'pages': pages.map((p) => p.toJson()).toList(), 'sources': sources.map((s) => s.toJson()).toList(),
         'artifacts': artifacts.map((a) => a.toJson()).toList(), 'chat': chat.map((m) => m.toJson()).toList(), 'fav': favorite, 'created': created.toIso8601String(), 'updated': updated.toIso8601String()};
-  factory Notebook.fromJson(Map j) => Notebook(id: j['id'], title: j['title'], subject: j['subject'] ?? '', concept: j['concept'] ?? '', color: j['color'] ?? 0, pages: _list(j['pages'], NbPage.fromJson), sources: _list(j['sources'], Paper.fromJson),
+  factory Notebook.fromJson(Map j) => Notebook(id: j['id'], title: j['title'], subject: j['subject'] ?? '', memory: j['memory'] ?? '', concept: j['concept'] ?? '', color: j['color'] ?? 0, pages: _list(j['pages'], NbPage.fromJson), sources: _list(j['sources'], Paper.fromJson),
         artifacts: _list(j['artifacts'], Artifact.fromJson), chat: _list(j['chat'], Msg.fromJson), favorite: j['fav'] ?? false, created: DateTime.tryParse(j['created'] ?? ''), updated: DateTime.tryParse(j['updated'] ?? ''));
 }
 
