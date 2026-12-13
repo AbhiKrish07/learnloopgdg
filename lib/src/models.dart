@@ -155,17 +155,14 @@ class CourseItem {
   factory CourseItem.fromJson(Map j) => CourseItem(j['t'], j['k'], j['m']);
 }
 
+/// Groq is the only provider. The key comes from the build environment (GROQ_API_KEY), never from the UI.
 class AiConfig {
-  AiConfig({this.provider = 'Groq', this.key = '', this.model = '', this.baseUrl = '', this.visionModel = ''});
-  String provider, key, model, baseUrl, visionModel;
-  static const presets = {
-    'Groq': ['https://api.groq.com/openai/v1', 'openai/gpt-oss-20b', 'meta-llama/llama-4-scout-17b-16e-instruct'],
-    'OpenAI': ['https://api.openai.com/v1', 'gpt-4o-mini', 'gpt-4o-mini'],
-    'OpenRouter': ['https://openrouter.ai/api/v1', 'openai/gpt-4o-mini', 'openai/gpt-4o-mini'],
-    'Custom': ['', '', ''],
-  };
-  String get url => baseUrl.isNotEmpty ? baseUrl : presets[provider]![0];
-  String get modelName => model.isNotEmpty ? model : presets[provider]![1];
-  String get visionName => visionModel.isNotEmpty ? visionModel : presets[provider]![2];
-  bool get ready => key.trim().isNotEmpty && url.isNotEmpty && modelName.isNotEmpty;
+  AiConfig({String? key})
+      : key = key ?? const String.fromEnvironment('GROQ_API_KEY');
+  final String key;
+  static const provider = 'Groq';
+  String get url => 'https://api.groq.com/openai/v1';
+  String get modelName => const String.fromEnvironment('GROQ_MODEL', defaultValue: 'openai/gpt-oss-20b');
+  String get visionName => const String.fromEnvironment('GROQ_VISION_MODEL', defaultValue: 'meta-llama/llama-4-scout-17b-16e-instruct');
+  bool get ready => key.trim().isNotEmpty;
 }

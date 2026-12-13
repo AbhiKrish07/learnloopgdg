@@ -5,7 +5,7 @@ import 'package:http/testing.dart';
 import 'package:learnloop/src/models.dart';
 import 'package:learnloop/src/services.dart';
 
-Ai fake(Map reply) => Ai(AiConfig(key: 'k'), client: MockClient((_) async => http.Response(jsonEncode({'choices': [{'message': {'content': jsonEncode(reply)}}]}), 200)));
+Ai fake(Map reply) => Ai(AiConfig(key: "k"), client: MockClient((_) async => http.Response(jsonEncode({'choices': [{'message': {'content': jsonEncode(reply)}}]}), 200)));
 
 Notebook nb() => Notebook(id: 'n', title: 'Memory', sources: [
       Paper(id: 'a', title: 'Retrieval practice', abstract: 'Testing improves retention more than rereading.', year: 2008),
@@ -59,7 +59,7 @@ void main() {
   });
 
   test('bad key surfaces a friendly error', () async {
-    final ai = Ai(AiConfig(key: 'k'), client: MockClient((_) async => http.Response('no', 401)));
+    final ai = Ai(AiConfig(key: "k"), client: MockClient((_) async => http.Response('no', 401)));
     expect(() => ai.json('s', 'u'), throwsA(isA<AiException>()));
   });
 }

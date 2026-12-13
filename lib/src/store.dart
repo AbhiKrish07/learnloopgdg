@@ -11,13 +11,7 @@ const levelNames = ['NEXT', 'EXPOSED', 'FAMILIAR', 'UNDERSTOOD', 'APPLIED'];
 
 class Store extends ChangeNotifier {
   Store(this._p, this._db, this.userId) {
-    cfg = AiConfig(
-      provider: _p.getString('provider') ?? 'Groq',
-      key: _p.getString('key') ?? '',
-      model: _p.getString('model') ?? '',
-      baseUrl: _p.getString('baseUrl') ?? '',
-      visionModel: _p.getString('visionModel') ?? '',
-    );
+    cfg = AiConfig();
     nudge = _p.getInt('nudge') ?? 1;
     palm = _p.getBool('palm') ?? false;
     consent = _p.getBool('consent') ?? false;
@@ -47,17 +41,6 @@ class Store extends ChangeNotifier {
   bool get seenSetup => _p.getBool('seenSetup') ?? false;
   Future<void> markSetupSeen() => _p.setBool('seenSetup', true);
   Duration get pause => Duration(milliseconds: const [5000, 2500, 1200][nudge]);
-
-  Future<void> saveConfig(AiConfig c) async {
-    cfg = c;
-    await _p.setString('provider', c.provider);
-    await _p.setString('key', c.key.trim());
-    await _p.setString('model', c.model.trim());
-    await _p.setString('baseUrl', c.baseUrl.trim());
-    await _p.setString('visionModel', c.visionModel.trim());
-    await markSetupSeen();
-    notifyListeners();
-  }
 
   Future<void> setPref(String k, Object v) async {
     if (k == 'nudge') { nudge = v as int; await _p.setInt(k, v); }

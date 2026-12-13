@@ -4,11 +4,14 @@ A notebook that reads what you write and the PDFs you add, then answers with cit
 
 - **Storage:** Hive on-device (IndexedDB on web). Accounts are local, passwords are salted and hashed.
 - **PDFs:** text is extracted in the app, split into passages (about 220 words, 30 overlap) that keep their page number, and ranked by keyword match. No OCR, so scanned PDFs are rejected with a message.
-- **AI:** the only network call is to the OpenAI-compatible provider you choose in Settings (Groq, OpenAI, OpenRouter or custom). It receives your notes plus the top passages. Citations must match passages that were sent; uncited claims are dropped.
+- **AI:** the only network call is to the OpenAI-compatible provider you choose (Groq only; the key is read from `.env`). It receives your notes plus the top passages. Citations must match passages that were sent; uncited claims are dropped.
 - **Demo:** "Try the demo notebook" on the Library needs no key.
 
 ```bash
+cp .env.example .env   # then put your Groq key in GROQ_API_KEY
 flutter pub get
 flutter test
-flutter run -d chrome
+./run.sh
 ```
+
+The key is compiled into the build, so use a personal key and do not host the web build publicly.

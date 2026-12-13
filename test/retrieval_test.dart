@@ -27,7 +27,7 @@ void main() {
     final ev = evidenceFor(nb, query: 'chain rule derivatives', k: 4);
     expect(ev.any((e) => e.kind == 'note'), isTrue);
     expect(ev.any((e) => e.title == 'Book, p. 7'), isTrue);
-    final ai = Ai(AiConfig(key: 'k'), client: MockClient((_) async => http.Response(jsonEncode({'choices': [{'message': {'content': jsonEncode({'answer': 'It multiplies derivatives [E2].'})}}]}), 200)));
+    final ai = Ai(AiConfig(key: "k"), client: MockClient((_) async => http.Response(jsonEncode({'choices': [{'message': {'content': jsonEncode({'answer': 'It multiplies derivatives [E2].'})}}]}), 200)));
     final m = await Coach(ai).ask(nb, 'what is the chain rule?');
     expect(m.refs.single.title, contains('p.'));
   });

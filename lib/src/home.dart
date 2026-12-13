@@ -29,7 +29,6 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     s.addListener(_r);
-    if (!s.seenSetup) WidgetsBinding.instance.addPostFrameCallback((_) => Navigator.push(context, MaterialPageRoute(builder: (_) => SettingsScreen(s, first: true))));
   }
 
   void _r() { if (mounted) setState(() {}); }
