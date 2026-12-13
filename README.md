@@ -8,10 +8,11 @@ A notebook that reads what you write and the PDFs you add, then answers with cit
 - **Demo:** "Try the demo notebook" on the Library needs no key.
 
 ```bash
-cp .env.example .env   # then put your Groq key in GROQ_API_KEY
 flutter pub get
 flutter test
-./run.sh
+flutter run -d chrome
 ```
+
+Then open Settings and paste your Groq key. (Optional: `GROQ_API_KEY` in `.env` plus `./run.sh` sets a default.)
 
 The key is compiled into the build, so use a personal key and do not host the web build publicly.

@@ -10,8 +10,8 @@ Future<bool> aiReady(BuildContext context, Store store, {bool ask = true}) async
       await showDialog<void>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: Text('Groq key missing', style: serif(24)),
-          content: const Text('Start the app with your key in the environment: put GROQ_API_KEY in .env and run ./run.sh.'),
+          title: Text('Add your Groq key', style: serif(24)),
+          content: const Text('Open Settings and paste your Groq API key. It stays on this device.'),
           actions: [NbBtn('OK', small: true, onTap: () => Navigator.pop(ctx))],
         ),
       );

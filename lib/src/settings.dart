@@ -13,13 +13,15 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-  bool testing = false, ok = false;
+  late final key = TextEditingController(text: widget.store.cfg.key);
+  bool testing = false, ok = false, hide = true;
   String? result;
   Store get s => widget.store;
 
   Future<void> _test() async {
     setState(() { testing = true; result = null; });
     try {
+      await s.saveKey(key.text);
       await Ai(s.cfg).json('Reply with {"ok":true}.', 'ping');
       ok = true;
       result = 'Connected to Groq (${s.cfg.modelName}).';
@@ -50,12 +52,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 Text('Settings', style: h1(38)),
                 const SizedBox(height: 20),
                 NbCard(shadow: false, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  const Lb('AI'),
+                  const Lb('Provider'),
                   const SizedBox(height: 8),
-                  Text(s.cfg.ready ? 'Groq key found (${s.cfg.modelName}).' : 'No Groq key. Put GROQ_API_KEY in .env and start with ./run.sh.', style: TextStyle(fontWeight: FontWeight.w700, color: s.cfg.ready ? C.green : C.bad)),
-                  if (result != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(result!, style: TextStyle(color: ok ? C.green : C.bad, height: 1.4))),
+                  const Wrap(children: [NbChip('Groq', on: true)]),
+                  const SizedBox(height: 16),
+                  const Lb('Model'),
+                  const SizedBox(height: 6),
+                  Text('${s.cfg.modelName} (fixed)', style: const TextStyle(color: C.mute)),
+                  const SizedBox(height: 16),
+                  const Lb('Groq API key'),
+                  const SizedBox(height: 8),
+                  NbField(controller: key, obscure: hide, hint: 'gsk_…', onChanged: (_) => setState(() => result = null),
+                      suffix: IconButton(icon: Icon(hide ? Icons.visibility_outlined : Icons.visibility_off_outlined, color: C.mute), onPressed: () => setState(() => hide = !hide))),
+                  if (result != null) Padding(padding: const EdgeInsets.only(top: 10), child: Text(result!, style: TextStyle(color: ok ? C.green : C.bad, fontWeight: FontWeight.w600, height: 1.4))),
                   const SizedBox(height: 14),
-                  NbBtn('Test connection', primary: false, busy: testing, onTap: s.cfg.ready ? _test : null),
+                  Wrap(spacing: 12, runSpacing: 10, children: [
+                    NbBtn('Save and test', busy: testing, onTap: key.text.trim().isEmpty ? null : _test),
+                    NbBtn('Save only', primary: false, onTap: () async { await s.saveKey(key.text); if (mounted) toast(context, 'Key saved on this device'); }),
+                  ]),
                 ])),
                 const SizedBox(height: 18),
                 NbCard(shadow: false, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

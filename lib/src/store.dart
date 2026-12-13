@@ -11,7 +11,7 @@ const levelNames = ['NEXT', 'EXPOSED', 'FAMILIAR', 'UNDERSTOOD', 'APPLIED'];
 
 class Store extends ChangeNotifier {
   Store(this._p, this._db, this.userId) {
-    cfg = AiConfig();
+    cfg = AiConfig(key: _p.getString('key')); // a key typed in Settings wins; otherwise GROQ_API_KEY from the build
     nudge = _p.getInt('nudge') ?? 1;
     palm = _p.getBool('palm') ?? false;
     consent = _p.getBool('consent') ?? false;
@@ -37,6 +37,12 @@ class Store extends ChangeNotifier {
   List<CourseItem> course = [];
   String courseGoal = '';
   Timer? _t;
+
+  Future<void> saveKey(String k) async {
+    await _p.setString('key', k.trim());
+    cfg = AiConfig(key: k.trim().isEmpty ? null : k.trim());
+    notifyListeners();
+  }
 
   bool get seenSetup => _p.getBool('seenSetup') ?? false;
   Future<void> markSetupSeen() => _p.setBool('seenSetup', true);

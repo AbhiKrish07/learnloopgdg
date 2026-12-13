@@ -158,7 +158,7 @@ class CourseItem {
 /// Groq is the only provider. The key comes from the build environment (GROQ_API_KEY), never from the UI.
 class AiConfig {
   AiConfig({String? key})
-      : key = key ?? const String.fromEnvironment('GROQ_API_KEY');
+      : key = (key == null || key.isEmpty) ? const String.fromEnvironment('GROQ_API_KEY') : key;
   final String key;
   static const provider = 'Groq';
   String get url => 'https://api.groq.com/openai/v1';
