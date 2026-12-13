@@ -42,6 +42,7 @@ dependencies:
   hive_ce_flutter: ^2.6.2
   crypto: ^3.0.8
   file_picker: ^8.3.7
+  syncfusion_flutter_pdf: ^35.2.17
 
 dev_dependencies:
   flutter_test:

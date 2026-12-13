@@ -40,6 +40,12 @@ ThemeData buildTheme() {
       ),
     ),
     dividerColor: C.ink,
+    filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(backgroundColor: C.ink, foregroundColor: Colors.white)),
+    outlinedButtonTheme: OutlinedButtonThemeData(style: OutlinedButton.styleFrom(backgroundColor: C.secondary, foregroundColor: Colors.white, side: const BorderSide(color: C.ink, width: 2))),
+    iconButtonTheme: IconButtonThemeData(style: IconButton.styleFrom(foregroundColor: C.ink)),
+    iconTheme: const IconThemeData(color: C.ink),
+    checkboxTheme: CheckboxThemeData(side: const BorderSide(color: C.ink, width: 2), checkColor: const WidgetStatePropertyAll(Colors.white)),
+    sliderTheme: const SliderThemeData(activeTrackColor: C.ink, thumbColor: C.ink, inactiveTrackColor: C.track),
     splashFactory: NoSplash.splashFactory,
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
@@ -65,8 +71,8 @@ class NbCard extends StatelessWidget {
         decoration: BoxDecoration(
           color: color,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: border, width: 2.5),
-          boxShadow: shadow ? const [BoxShadow(color: C.ink, offset: Offset(6, 6))] : null,
+          border: Border.all(color: border, width: 2),
+          boxShadow: shadow ? const [BoxShadow(color: C.ink, offset: Offset(4, 4))] : null,
         ),
         child: Material(
           color: Colors.transparent,
@@ -106,8 +112,8 @@ class NbBtn extends StatelessWidget {
         decoration: BoxDecoration(
           color: primary ? C.action : C.secondary,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: C.ink, width: 2.5),
-          boxShadow: const [BoxShadow(color: C.ink, offset: Offset(3, 3))],
+          border: Border.all(color: C.ink, width: 2),
+          boxShadow: primary ? null : const [BoxShadow(color: C.ink, offset: Offset(2, 2))],
         ),
         child: Material(
           color: Colors.transparent,
@@ -120,8 +126,9 @@ class NbBtn extends StatelessWidget {
               padding: EdgeInsets.symmetric(horizontal: small ? 14 : 20),
               child: Row(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
                 if (busy) const Padding(padding: EdgeInsets.only(right: 10), child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white)))
-                else if (icon != null) Padding(padding: const EdgeInsets.only(right: 8), child: Icon(icon, size: 18, color: Colors.white)),
-                Flexible(child: Text(label, style: TextStyle(fontWeight: primary ? FontWeight.w700 : FontWeight.w500, fontSize: small ? 14 : 15, color: Colors.white))),
+                else if (icon != null && label.isNotEmpty) Padding(padding: const EdgeInsets.only(right: 8), child: Icon(icon, size: 18, color: Colors.white))
+                else if (icon != null) Icon(icon, size: 18, color: Colors.white),
+                Flexible(child: Text(label, style: TextStyle(fontWeight: FontWeight.w700, fontSize: small ? 14 : 15, color: Colors.white))),
               ]),
             ),
           ),
@@ -142,8 +149,7 @@ class NbChip extends StatelessWidget {
         decoration: BoxDecoration(
           color: onTap == null ? (fill ?? C.panel) : (on ? C.action : C.secondary),
           borderRadius: BorderRadius.circular(99),
-          border: Border.all(color: C.ink, width: 2.5),
-          boxShadow: const [BoxShadow(color: C.ink, offset: Offset(2, 2))],
+          border: Border.all(color: C.ink, width: 2),
         ),
         child: Material(
           color: Colors.transparent,
@@ -221,7 +227,7 @@ class Seg<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.all(3),
-        decoration: BoxDecoration(color: C.panel, border: Border.all(color: C.ink, width: 2.5), borderRadius: BorderRadius.circular(10)),
+        decoration: BoxDecoration(color: C.panel, border: Border.all(color: C.ink, width: 2), borderRadius: BorderRadius.circular(10)),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           for (final e in options.entries)
             GestureDetector(

@@ -36,6 +36,27 @@ void main() {
     dir.deleteSync(recursive: true);
   });
 
+  test(
+    'memory remains available when PDF passages outnumber retrieval slots',
+    () {
+      nb.memory = 'Lab constant is 9.8';
+      nb.sources.add(
+        Paper(
+          id: 'book',
+          title: 'Book',
+          kind: 'pdf',
+          passages: [
+            for (var i = 1; i <= 14; i++) {'page': i, 'text': 'chapter $i'},
+          ],
+        ),
+      );
+      final matches = evidenceFor(nb, query: 'chapter 10', k: 2);
+      expect(matches, hasLength(2));
+      expect(matches.map((p) => p.id), contains('memory'));
+      expect(matches.map((p) => p.title), contains('Book, p. 10'));
+    },
+  );
+
   test('legacy notebooks and short typed notes remain usable', () {
     final old = Notebook.fromJson(nb.toJson()..remove('memory'));
     expect(old.memory, isEmpty);
@@ -85,6 +106,9 @@ void main() {
       Msg('user', 'too old'),
       for (var i = 0; i < 6; i++) Msg('user', 'previous $i'),
     ]);
+    nb.sources.add(
+      Paper(id: 'excluded', title: 'Excluded', abstract: 'hidden source'),
+    );
     await store.saveMemory(nb, 'Lab constant is 9.8');
     final restored = Store(prefs, box, 'ada');
     String? prompt;
@@ -102,7 +126,11 @@ void main() {
       );
     });
     final saved = await http.runWithClient(
-      () => restored.askNotebook(restored.notebooks.last, 'Which constant?'),
+      () => restored.askNotebook(
+        restored.notebooks.last,
+        'Which constant?',
+        only: {'selected'},
+      ),
       () => client,
     );
     expect(saved, isTrue);
@@ -110,6 +138,7 @@ void main() {
     expect(prompt, contains('previous 5'));
     expect(prompt, isNot(contains('too old')));
     expect(prompt, isNot(contains('unrelated')));
+    expect(prompt, isNot(contains('hidden source')));
     expect(prompt, isNot(contains('mock-key')));
     expect('Which constant?'.allMatches(prompt!), hasLength(1));
     final chat = Store(prefs, box, 'ada').notebooks.last.chat;

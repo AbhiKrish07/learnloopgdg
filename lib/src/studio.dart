@@ -1,3 +1,4 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'docview.dart';
 import 'gate.dart';
@@ -12,6 +13,7 @@ const _gens = [
   ('guide', 'Study guide', Icons.menu_book_outlined),
   ('faq', 'FAQ', Icons.help_outline_rounded),
   ('review', 'Cited review', Icons.format_quote_rounded),
+  ('compare', 'Compare sources', Icons.compare_arrows_rounded),
   ('flashcards', 'Flashcards', Icons.style_outlined),
   ('quiz', 'Quiz', Icons.quiz_outlined),
   ('mindmap', 'Mind map', Icons.account_tree_outlined),
@@ -32,7 +34,8 @@ class _StudioViewState extends State<StudioView> {
   Notebook get nb => widget.nb;
   final q = TextEditingController(), pasteT = TextEditingController(), pasteB = TextEditingController();
   List<Paper> results = [];
-  bool searching = false;
+  bool searching = false, importing = false;
+  final sel = <String>{}; // sources the AI should read; empty means all
   String? making;
   Artifact? open;
 
@@ -50,6 +53,29 @@ class _StudioViewState extends State<StudioView> {
     setState(() {});
   }
 
+  Future<void> _pdf() async {
+    final f = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: ['pdf'], withData: true);
+    final file = f?.files.single;
+    if (file == null || file.bytes == null) return;
+    if (file.bytes!.length > 50 * 1024 * 1024) { toast(context, 'PDFs can be up to 50 MB'); return; }
+    setState(() => importing = true);
+    await Future.delayed(const Duration(milliseconds: 50));
+    try {
+      final pages = extractPdf(file.bytes!);
+      final text = pages.map((p) => p['text'] as String).join(' ').trim();
+      if (text.length < 40) {
+        toast(context, 'No text found. This looks like a scanned PDF, which needs OCR and is not supported yet.');
+      } else {
+        nb.sources.add(Paper(id: newId('pdf'), title: file.name.replaceAll(RegExp(r'\.pdf$', caseSensitive: false), ''), kind: 'pdf', abstract: text.substring(0, text.length < 400 ? text.length : 400), passages: pages));
+        s.changed();
+        toast(context, 'Added ${pages.length} pages');
+      }
+    } catch (_) {
+      toast(context, 'Could not read that PDF.');
+    }
+    if (mounted) setState(() => importing = false);
+  }
+
   Future<void> _generate(String kind) async {
     if (!await aiReady(context, s) || !mounted) return;
     setState(() => making = kind);
@@ -60,7 +86,7 @@ class _StudioViewState extends State<StudioView> {
         case 'quiz': return c.quizArtifact(nb);
         case 'mindmap': return c.mindmap(nb);
         case 'sim': return c.simArtifact(nb, nb.concept.isNotEmpty ? nb.concept : nb.title);
-        default: return c.document(kind, nb);
+        default: return c.document(kind, nb, only: sel);
       }
     });
     if (a != null) { nb.artifacts.insert(0, a); s.changed(); open = a; }
@@ -174,7 +200,11 @@ class _StudioViewState extends State<StudioView> {
         ])),
         const SizedBox(height: 16),
         NbCard(shadow: false, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Lb('Paste text'),
+          const Lb('Add your own material'),
+          const SizedBox(height: 8),
+          Align(alignment: Alignment.centerLeft, child: NbBtn('Upload a PDF', icon: Icons.picture_as_pdf_outlined, busy: importing, onTap: importing ? null : _pdf)),
+          const SizedBox(height: 14),
+          const Lb('Or paste text'),
           const SizedBox(height: 8),
           NbField(controller: pasteT, hint: 'Title'),
           const SizedBox(height: 8),
@@ -187,9 +217,10 @@ class _StudioViewState extends State<StudioView> {
           })),
         ])),
         const SizedBox(height: 16),
+        if (nb.sources.length > 1) const Padding(padding: EdgeInsets.only(bottom: 8), child: Text('Tick the sources the AI should read. None ticked means all.', style: TextStyle(color: C.mute, fontSize: 13))),
         for (final p in nb.sources) Padding(padding: const EdgeInsets.only(bottom: 10), child: NbRow(
           onTap: () => showPaper(context, p),
-          child: Row(children: [Expanded(child: Text(p.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600))), IconButton(tooltip: 'Remove', onPressed: () { nb.sources.remove(p); s.changed(); setState(() {}); }, icon: const Icon(Icons.close_rounded, size: 20))]),
+          child: Row(children: [Checkbox(value: sel.contains(p.id), activeColor: C.ink, onChanged: (v) => setState(() => v == true ? sel.add(p.id) : sel.remove(p.id))), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(p.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)), Text(p.meta, style: const TextStyle(color: C.mute, fontSize: 12))])), IconButton(tooltip: 'Remove', onPressed: () { nb.sources.remove(p); s.changed(); setState(() {}); }, icon: const Icon(Icons.close_rounded, size: 20))]),
         )),
       ]);
 
@@ -203,7 +234,7 @@ class _StudioViewState extends State<StudioView> {
         Text('Ask your sources', style: serif(26)),
         const SizedBox(height: 10),
         NotebookHistory(s, nb),
-        AskBar(s, nb),
+        AskBar(s, nb, only: sel),
         ListenableBuilder(
           listenable: s,
           builder: (_, _) => nb.chat.isEmpty ? const SizedBox.shrink() : Align(

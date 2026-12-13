@@ -56,12 +56,14 @@ class AskBar extends StatefulWidget {
     this.store,
     this.nb, {
     super.key,
+    this.only,
     this.onAsk,
     this.onVisualize,
     this.busy = false,
   });
   final Store store;
   final Notebook nb;
+  final Set<String>? only;
   final VoidCallback? onAsk;
   final Future<void> Function(String)? onVisualize;
   final bool busy;
@@ -91,7 +93,10 @@ class _AskBarState extends State<AskBar> {
     }
     if (!await aiReady(context, store) || !mounted) return;
     widget.onAsk?.call();
-    final saved = await guarded(context, () => store.askNotebook(nb, text));
+    final saved = await guarded(
+      context,
+      () => store.askNotebook(nb, text, only: widget.only),
+    );
     if (mounted && saved == true && input.text.trim() == text) input.clear();
   }
 

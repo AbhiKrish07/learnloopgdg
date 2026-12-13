@@ -177,6 +177,12 @@ class _NotebookScreenState extends State<NotebookScreen> {
         child: Row(children: [
           IconButton(tooltip: 'Library', onPressed: () => Navigator.pop(context), icon: const Icon(Icons.arrow_back_rounded)),
           Expanded(child: Text(nb.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: serif(24))),
+          PopupMenuButton<String>(
+            tooltip: 'Concept',
+            onSelected: (v) { nb.concept = v; s.changed(); setState(() {}); },
+            itemBuilder: (_) => [for (final c in conceptPath) PopupMenuItem(value: c, child: Text(c))],
+            child: Padding(padding: const EdgeInsets.only(right: 8), child: NbChip(nb.concept.isEmpty ? 'Tag concept' : nb.concept, fill: C.slip)),
+          ),
           IconButton(tooltip: 'Copy as Markdown', onPressed: _export, icon: const Icon(Icons.ios_share_rounded)),
           Seg<int>(options: const {0: 'Notebook', 1: 'Studio'}, value: tab, onChanged: (v) => setState(() => tab = v)),
         ]),
