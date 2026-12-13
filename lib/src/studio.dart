@@ -51,7 +51,7 @@ class _StudioViewState extends State<StudioView> {
   }
 
   Future<void> _generate(String kind) async {
-    if (!await aiReady(context, s)) return;
+    if (!await aiReady(context, s) || !mounted) return;
     setState(() => making = kind);
     final a = await guarded(context, () async {
       final c = Coach(Ai(s.cfg));

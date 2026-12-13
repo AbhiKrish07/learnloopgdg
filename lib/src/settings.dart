@@ -96,7 +96,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 Wrap(spacing: 12, runSpacing: 10, children: [
                   NbBtn('Test connection', primary: false, busy: testing, onTap: key.text.trim().isEmpty ? null : _test),
                   NbBtn(widget.first ? 'Continue' : 'Save', onTap: _save),
-                  if (widget.first) NbBtn('Skip for now', primary: false, onTap: () async { await s.markSetupSeen(); if (mounted) Navigator.pop(context, true); }),
+                  if (widget.first) NbBtn('Skip for now', primary: false, onTap: () async { await s.markSetupSeen(); if (context.mounted) Navigator.pop(context, true); }),
                 ]),
               ])),
               if (!widget.first) ...[
@@ -126,7 +126,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 const SizedBox(height: 22),
                 NbBtn('Delete all notebooks on this device', primary: false, onTap: () async {
                   final yes = await showDialog<bool>(context: context, builder: (c) => AlertDialog(title: const Text('Delete everything?'), content: const Text('This removes every notebook, source and progress record from this device. It cannot be undone.'), actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')), TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('Delete'))]));
-                  if (yes == true) { await s.wipe(); if (mounted) toast(context, 'Everything deleted'); }
+                  if (yes == true) { await s.wipe(); if (context.mounted) toast(context, 'Everything deleted'); }
                 }),
               ],
               if (widget.onSignOut != null) ...[const SizedBox(height: 14), NbBtn('Sign out', primary: false, onTap: widget.onSignOut)],

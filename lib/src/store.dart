@@ -120,7 +120,9 @@ class Store extends ChangeNotifier {
   Future<bool> askNotebook(Notebook nb, String question) async {
     final text = question.trim();
     if (!consent || !cfg.ready || !notebooks.contains(nb) ||
-        text.isEmpty || !_pending.add(nb)) return false;
+        text.isEmpty || !_pending.add(nb)) {
+      return false;
+    }
     notifyListeners();
     try {
       final answer = await Coach(Ai(cfg)).ask(nb, text);

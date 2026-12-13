@@ -257,7 +257,9 @@ class _RetestState extends State<_Retest> {
   }
 
   Future<void> _load() async {
-    if (!await aiReady(context, widget.store)) { if (mounted) Navigator.pop(context); return; }
+    final ready = await aiReady(context, widget.store);
+    if (!mounted) return;
+    if (!ready) { Navigator.pop(context); return; }
     setState(() => busy = true);
     final p = await guarded(context, () => Coach(Ai(widget.store.cfg)).retestProblem(widget.pattern, widget.concept));
     if (!mounted) return;
