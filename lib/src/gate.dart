@@ -10,8 +10,8 @@ Future<bool> aiReady(BuildContext context, Store store, {bool ask = true}) async
       await showDialog<void>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: Text('Add your Groq key', style: serif(24)),
-          content: const Text('Open Settings and paste your Groq API key. It stays on this device.'),
+          title: Text('Add your Gemini key', style: serif(24)),
+          content: const Text('Open Settings and paste your Gemini API key. It stays on this device.'),
           actions: [NbBtn('OK', small: true, onTap: () => Navigator.pop(ctx))],
         ),
       );
@@ -24,7 +24,7 @@ Future<bool> aiReady(BuildContext context, Store store, {bool ask = true}) async
     context: context,
     builder: (ctx) => AlertDialog(
       title: Text('Let LearnLoop read your work?', style: serif(24)),
-      content: Text('To check your notes, answer questions and build study material, the text of your pages and sources, and images of your handwriting, are sent to Groq. '
+      content: Text('To check your notes, answer questions and build study material, the text of your pages and sources, and images of your handwriting, are sent to Google Gemini. '
           'Do not allow this for confidential or unpublished work. You can turn it off in Settings.'),
       actions: [
         TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Not now')),

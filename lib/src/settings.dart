@@ -24,7 +24,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       await s.saveKey(key.text);
       await Ai(s.cfg).json('Reply with {"ok":true}.', 'ping');
       ok = true;
-      result = 'Connected to Groq (${s.cfg.modelName}).';
+      result = 'Connected to Google Gemini.';
     } on AiException catch (e) {
       ok = false;
       result = e.message;
@@ -54,15 +54,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 NbCard(shadow: false, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   const Lb('Provider'),
                   const SizedBox(height: 8),
-                  const Wrap(children: [NbChip('Groq', on: true)]),
+                  const Wrap(children: [NbChip('Google Gemini', on: true)]),
                   const SizedBox(height: 16),
                   const Lb('Model'),
                   const SizedBox(height: 6),
-                  Text('${s.cfg.modelName} (fixed)', style: const TextStyle(color: C.mute)),
+                  const Text('Chosen automatically from the models your key can use', style: const TextStyle(color: C.mute)),
                   const SizedBox(height: 16),
-                  const Lb('Groq API key'),
+                  const Lb('Gemini API key'),
                   const SizedBox(height: 8),
-                  NbField(controller: key, obscure: hide, hint: 'gsk_…', onChanged: (_) => setState(() => result = null),
+                  NbField(controller: key, obscure: hide, hint: 'AIza…', onChanged: (_) => setState(() => result = null),
                       suffix: IconButton(icon: Icon(hide ? Icons.visibility_outlined : Icons.visibility_off_outlined, color: C.mute), onPressed: () => setState(() => hide = !hide))),
                   if (result != null) Padding(padding: const EdgeInsets.only(top: 10), child: Text(result!, style: TextStyle(color: ok ? C.green : C.bad, fontWeight: FontWeight.w600, height: 1.4))),
                   const SizedBox(height: 14),
@@ -92,7 +92,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 NbCard(shadow: false, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   const Lb('Writing and privacy'),
                   _toggle('Palm rejection', 'Ignore finger touches while drawing so only a stylus or mouse writes.', s.palm, (v) async { await s.setPref('palm', v); setState(() {}); }),
-                  _toggle('Allow AI to read my work', 'Sends page text, PDF passages and handwriting images to Groq when you use AI features.', s.consent, (v) async { await s.setPref('consent', v); setState(() {}); }),
+                  _toggle('Allow AI to read my work', 'Sends page text, PDF passages and handwriting images to Google Gemini when you use AI features.', s.consent, (v) async { await s.setPref('consent', v); setState(() {}); }),
                 ])),
                 const SizedBox(height: 18),
                 Wrap(spacing: 12, runSpacing: 10, children: [

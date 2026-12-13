@@ -11,7 +11,7 @@ class AiException implements Exception {
   String toString() => message;
 }
 
-/// Any OpenAI-compatible chat endpoint: Groq, OpenAI, OpenRouter or your own.
+/// Gemini through Google's OpenAI-compatible chat endpoint.
 class Ai {
   Ai(this.cfg, {http.Client? client}) : _http = client ?? http.Client();
   final AiConfig cfg;
@@ -49,7 +49,7 @@ class Ai {
         if (r.statusCode == 401 || r.statusCode == 403) {
           var detail = '';
           try { detail = jsonDecode(r.body)['error']['message'] ?? ''; } catch (_) {}
-          throw AiException(r.statusCode == 401 ? 'Groq rejected the API key. Paste it again in Settings (it starts with gsk_). $detail'.trim() : 'Groq refused the request (${r.statusCode}). $detail'.trim());
+          throw AiException(r.statusCode == 401 ? 'Google rejected the API key. Paste it again in Settings (it starts with AIza). $detail'.trim() : 'Gemini refused the request (${r.statusCode}). $detail'.trim());
         }
         if (r.statusCode == 429 || r.statusCode >= 500) {
           last = AiException(r.statusCode == 429 ? 'The provider is rate limiting you. Wait a moment and try again.' : 'The provider had a problem (${r.statusCode}).');

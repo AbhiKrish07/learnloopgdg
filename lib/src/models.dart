@@ -155,16 +155,16 @@ class CourseItem {
   factory CourseItem.fromJson(Map j) => CourseItem(j['t'], j['k'], j['m']);
 }
 
-/// Groq is the only provider. The key comes from the build environment (GROQ_API_KEY), never from the UI.
+/// Google Gemini (through its OpenAI-compatible endpoint) is the only provider. The student supplies the key.
 class AiConfig {
   AiConfig({String? key})
-      : key = (key == null || key.isEmpty) ? const String.fromEnvironment('GROQ_API_KEY') : key;
+      : key = (key == null || key.isEmpty) ? const String.fromEnvironment('GEMINI_API_KEY') : key;
   final String key;
-  static const provider = 'Groq';
+  static const provider = 'Google Gemini';
   /// Tolerates a pasted key with spaces, quotes or a leading "Bearer ".
   String get cleanKey => key.trim().replaceFirst(RegExp('^Bearer ', caseSensitive: false), '').replaceAll('"', '').replaceAll("'", '').trim();
-  String get url => 'https://api.groq.com/openai/v1';
-  String get modelName => const String.fromEnvironment('GROQ_MODEL', defaultValue: 'openai/gpt-oss-20b');
-  String get visionName => const String.fromEnvironment('GROQ_VISION_MODEL', defaultValue: 'meta-llama/llama-4-scout-17b-16e-instruct');
+  String get url => 'https://generativelanguage.googleapis.com/v1beta/openai';
+  String get modelName => const String.fromEnvironment('GEMINI_MODEL', defaultValue: 'gemini-2.5-flash');
+  String get visionName => modelName;
   bool get ready => cleanKey.isNotEmpty;
 }
