@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:math' as m;
 import 'package:http/http.dart' as http;
+import 'package:syncfusion_flutter_pdf/pdf.dart';
 import 'models.dart';
 
 class AiException implements Exception {
@@ -253,17 +254,86 @@ extension TakeLast<T> on List<T> {
   Iterable<T> takeLast(int n) => length <= n ? this : sublist(length - n);
 }
 
-/// The material AI answers may use: attached sources plus the student's own typed notes.
-List<Paper> evidenceFor(Notebook nb) {
-  final out = nb.sources.where((x) => x.abstract.isNotEmpty).toList();
-  final notes = nb.noteText;
-  if (notes.length > 40) out.add(Paper(id: 'notes', title: 'My notes (${nb.title})', abstract: notes.length > 4000 ? notes.substring(0, 4000) : notes, kind: 'note'));
+/// Reads a PDF fully on this device and returns its text page by page.
+List<Map<String, dynamic>> extractPdf(List<int> bytes) {
+  final doc = PdfDocument(inputBytes: bytes);
+  try {
+    final ex = PdfTextExtractor(doc);
+    return [
+      for (var i = 0; i < doc.pages.count; i++) {'page': i + 1, 'text': ex.extractText(startPageIndex: i, endPageIndex: i).replaceAll(RegExp(r'\s+'), ' ').trim()}
+    ];
+  } finally {
+    doc.dispose();
+  }
+}
+
+/// Splits pages into passages of about 220 words with 30 words of overlap. Keeps the page number.
+List<Map<String, dynamic>> chunkPages(List<Map<String, dynamic>> pages, {int size = 220, int overlap = 30}) {
+  final out = <Map<String, dynamic>>[];
+  for (final p in pages) {
+    final w = (p['text'] as String).split(' ').where((x) => x.isNotEmpty).toList();
+    for (var i = 0; i < w.length; i += size - overlap) {
+      final end = i + size < w.length ? i + size : w.length;
+      if (end - i < 12 && out.isNotEmpty && out.last['page'] == p['page']) break;
+      out.add({'page': p['page'], 'text': w.sublist(i, end).join(' ')});
+      if (end == w.length) break;
+    }
+  }
   return out;
+}
+
+final _stop = {'the', 'a', 'an', 'of', 'and', 'or', 'to', 'in', 'is', 'are', 'it', 'for', 'on', 'with', 'as', 'by', 'that', 'this', 'what', 'how', 'why', 'does', 'do', 'between', 'about', 'from', 'be', 'at', 'which', 'can'};
+List<String> _terms(String t) => RegExp(r'[a-z0-9]+').allMatches(t.toLowerCase()).map((m) => m.group(0)!).where((w) => w.length > 1 && !_stop.contains(w)).toList();
+
+/// Everything the AI may read: the student's own notes and the passages of the chosen sources.
+/// With a query it keeps the best matches (keyword scoring, no network); without one it samples evenly.
+List<Paper> evidenceFor(Notebook nb, {String? query, Set<String>? only, int k = 12}) {
+  final all = <Paper>[];
+  for (final x in nb.sources) {
+    if (only != null && only.isNotEmpty && !only.contains(x.id)) continue;
+    if (x.kind == 'pdf') {
+      for (final c in chunkPages(x.passages)) {
+        all.add(Paper(id: '${x.id}:${all.length}', title: '${x.title}, p. ${c['page']}', abstract: c['text'], kind: 'passage'));
+      }
+    } else if (x.abstract.isNotEmpty) {
+      all.add(Paper(id: x.id, title: x.title, year: x.year, abstract: x.abstract, authors: x.authors, venue: x.venue, doi: x.doi, url: x.url, kind: x.kind));
+    }
+  }
+  final notes = nb.pages.expand((p) => p.text.trim().isEmpty ? <String>[] : [p.text.trim()]).toList();
+  for (var i = 0; i < notes.length; i++) {
+    for (final c in chunkPages([{'page': i + 1, 'text': notes[i].replaceAll(RegExp(r'\s+'), ' ')}])) {
+      all.add(Paper(id: 'notes:$i:${all.length}', title: 'My notes, page ${i + 1}', abstract: c['text'], kind: 'note'));
+    }
+  }
+  if (all.length <= k) return all;
+  // The student's own writing is always part of what the AI reads; sources fill the remaining slots.
+  final mine = all.where((p) => p.title.startsWith('My notes')).take(4).toList();
+  all.removeWhere(mine.contains);
+  k = k - mine.length;
+  final q = _terms(query ?? '');
+  if (q.isEmpty) {
+    final step = all.length / (k < 1 ? 1 : k);
+    return [...mine, for (var i = 0; i < k && i < all.length; i++) all[(i * step).floor()]];
+  }
+  final df = <String, int>{};
+  final toks = [for (final p in all) _terms(p.abstract)];
+  for (final t in toks) { for (final w in t.toSet()) { df[w] = (df[w] ?? 0) + 1; } }
+  double score(int i) {
+    var s = 0.0;
+    for (final w in q.toSet()) {
+      final tf = toks[i].where((x) => x == w).length;
+      if (tf > 0) s += (1 + m.log(1 + tf)) * m.log(1 + all.length / (df[w] ?? 1));
+    }
+    return s;
+  }
+  final idx = List.generate(all.length, (i) => i)..sort((a, b) => score(b).compareTo(score(a)));
+  final pick = idx.take(k).toList()..sort();
+  return [...mine, for (final i in pick) all[i]];
 }
 
 String evidenceBlock(List<Paper> papers) => [
       for (var i = 0; i < papers.length; i++)
-        'E${i + 1}: ${papers[i].title}${papers[i].year != null ? ' (${papers[i].year})' : ''}. ${papers[i].abstract.length > 1100 ? papers[i].abstract.substring(0, 1100) : papers[i].abstract}'
+        'E${i + 1}: ${papers[i].title}${papers[i].year != null ? ' (${papers[i].year})' : ''}. ${papers[i].abstract.length > 1600 ? papers[i].abstract.substring(0, 1600) : papers[i].abstract}'
     ].join('\n\n');
 
 class _Sec {
@@ -421,8 +491,8 @@ class Coach {
 
   // ─────────── NotebookLM-style artifacts, grounded in sources and notes ───────────
 
-  Future<Artifact> document(String kind, Notebook nb, {String? question}) async {
-    final ev = evidenceFor(nb);
+  Future<Artifact> document(String kind, Notebook nb, {String? question, Set<String>? only}) async {
+    final ev = evidenceFor(nb, query: question, only: only, k: 14);
     if (ev.isEmpty) throw AiException('Add a source or write some typed notes first.');
     final q = question ?? (nb.concept.isNotEmpty ? nb.concept : nb.title);
     late Map<String, dynamic> d;
@@ -447,6 +517,10 @@ class Coach {
         title = 'FAQ';
         d = await ai.json('Write the questions a newcomer would ask, with short answers. $cite1 Schema: {"faqs":[{"q":"","a":"","evidence":["E1"]}]}', body);
         secs = [_Sec('Questions', [for (final c in _items(d['faqs'], 'a')) {'text': '**${c['q']}** ${c['a']}', 'evidence': c['evidence']}], bullets: true)];
+      case 'compare':
+        title = 'Source comparison';
+        d = await ai.json('Compare the sources. List where they agree, where they contradict each other, and what none of them covers. $cite1 A contradiction must cite both sides. Schema: {"agreements":[{"text":"","evidence":["E1","E2"]}],"contradictions":[{"text":"","evidence":["E1","E3"]}],"gaps":[{"text":"","evidence":["E1"]}]}', body);
+        secs = [_Sec('Agreements', _items(d['agreements'], 'text'), bullets: true), _Sec('Contradictions', _items(d['contradictions'], 'text'), bullets: true), _Sec('Gaps', _items(d['gaps'], 'text'), bullets: true)];
       default:
         title = 'Literature review';
         d = await ai.json(
@@ -520,11 +594,11 @@ class Coach {
   }
 
   /// Answers a question using only the sources and notes; cites [n].
-  Future<Msg> ask(Notebook nb, String question) async {
-    final ev = evidenceFor(nb);
+  Future<Msg> ask(Notebook nb, String question, {Set<String>? only}) async {
+    final ev = evidenceFor(nb, query: question, only: only);
     if (ev.isEmpty) throw AiException('Add a source or write some typed notes first.');
     final history = nb.chat.takeLast(6).map((m) => '${m.role}: ${m.text}').join('\n');
-    final d = await ai.json('Answer using only the sources. Cite evidence ids like "E2" inside the answer. If the sources do not answer it, say so plainly. Schema: {"answer":"text with [E1] style citations"}',
+    final d = await ai.json('Answer using only the sources, which include the student own notes (titled My notes) and passages of their PDFs. When useful, relate what the student wrote to what the sources say. Cite evidence ids like "E2" inside the answer. If the sources do not answer it, say so plainly. Schema: {"answer":"text with [E1] style citations"}',
         'Earlier:\n$history\n\nQuestion: $question\n\n<sources>\n${evidenceBlock(ev)}\n</sources>');
     var text = (d['answer'] as String? ?? '').trim();
     if (text.isEmpty) throw AiException('The model gave no answer. Try rephrasing.');

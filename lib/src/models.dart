@@ -6,24 +6,26 @@ List<T> _list<T>(dynamic v, T Function(Map) f) => [for (final e in (v as List? ?
 
 /// A source: a paper from OpenAlex, or a note/text the user pasted.
 class Paper {
-  Paper({required this.id, required this.title, this.authors = const [], this.year, this.venue = '', this.abstract = '', this.url = '', this.doi = '', this.kind = 'paper'});
+  Paper({required this.id, required this.title, this.authors = const [], this.year, this.venue = '', this.abstract = '', this.url = '', this.doi = '', this.kind = 'paper', this.passages = const []});
   final String id, title, venue, abstract, url, doi, kind;
+  final List<Map<String, dynamic>> passages; // PDFs: [{page, text}]
   final List<String> authors;
   final int? year;
 
   String get authorLine => authors.isEmpty ? '' : (authors.length > 3 ? '${authors.take(3).join(', ')} et al.' : authors.join(', '));
-  String get meta => kind == 'note' ? 'Pasted text' : [if (authorLine.isNotEmpty) authorLine, if (year != null) '$year', if (venue.isNotEmpty) venue].join(' · ');
+  String get meta => kind == 'note' ? 'Pasted text' : kind == 'pdf' ? 'PDF · ${passages.isEmpty ? 0 : passages.last['page']} pages' : [if (authorLine.isNotEmpty) authorLine, if (year != null) '$year', if (venue.isNotEmpty) venue].join(' · ');
   String get apa {
     if (kind == 'note') return '$title. Provided by the user.';
+    if (kind == 'pdf' || kind == 'passage') return title;
     final who = authors.isEmpty ? 'Unknown author' : (authors.length > 6 ? '${authors.take(6).join(', ')}, et al.' : authors.join(', '));
     final link = doi.isNotEmpty ? doi : url;
     return '$who (${year ?? 'n.d.'}). $title.${venue.isNotEmpty ? ' $venue.' : ''}${link.isNotEmpty ? ' $link' : ''}';
   }
 
-  Map<String, dynamic> toJson() => {'id': id, 'title': title, 'authors': authors, 'year': year, 'venue': venue, 'abstract': abstract, 'url': url, 'doi': doi, 'kind': kind};
+  Map<String, dynamic> toJson() => {'id': id, 'title': title, 'authors': authors, 'year': year, 'venue': venue, 'abstract': abstract, 'url': url, 'doi': doi, 'kind': kind, 'passages': passages};
   factory Paper.fromJson(Map j) => Paper(
         id: j['id'], title: j['title'], authors: List<String>.from(j['authors'] ?? []), year: j['year'], venue: j['venue'] ?? '',
-        abstract: j['abstract'] ?? '', url: j['url'] ?? '', doi: j['doi'] ?? '', kind: j['kind'] ?? 'paper');
+        abstract: j['abstract'] ?? '', url: j['url'] ?? '', doi: j['doi'] ?? '', kind: j['kind'] ?? 'paper', passages: [for (final x in (j['passages'] as List? ?? [])) Map<String, dynamic>.from(x)]);
 }
 
 class Stroke {

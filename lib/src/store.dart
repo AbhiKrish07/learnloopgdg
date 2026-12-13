@@ -5,6 +5,8 @@ import 'package:hive_ce/hive.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'models.dart';
 
+/// The seeded concept path, in learning order.
+const conceptPath = ['Functions', 'Derivatives', 'Composition', 'Chain rule', 'Computational graphs', 'Backpropagation', 'Gradient descent'];
 const levelNames = ['NEXT', 'EXPOSED', 'FAMILIAR', 'UNDERSTOOD', 'APPLIED'];
 
 class Store extends ChangeNotifier {
@@ -72,6 +74,25 @@ class Store extends ChangeNotifier {
     return n;
   }
 
+  /// A ready-made notebook so the app can be shown without typing or an API key.
+  Notebook loadDemo() {
+    final n = Notebook(id: newId('nb'), title: 'Backpropagation', subject: 'Machine learning', concept: 'Chain rule', color: 1, sources: [
+      Paper(id: newId('s'), title: 'Primer: the chain rule', kind: 'note', abstract: 'The chain rule says that the derivative of a composition f(g(x)) is f prime of g(x) multiplied by g prime of x. The derivative of the inner function must always be multiplied in. For example the derivative of sin(x squared) is cos(x squared) times 2x, not just cos(x squared).'),
+      Paper(id: newId('s'), title: 'Primer: backpropagation', kind: 'note', abstract: 'Backpropagation computes the gradient of the loss with respect to every weight by applying the chain rule backwards through a computational graph. Each node multiplies the gradient arriving from above by its own local derivative. Gradient descent then moves each weight a small step against its gradient.'),
+    ], pages: [
+      NbPage(id: newId('pg'), template: 'ruled', text: "Chain rule: d/dx f(g(x)) = f'(g(x)) * g'(x)\nSo d/dx sin(x^2) = cos(x^2)\nBackprop sends gradients backwards through the graph.", flags: [
+        Flag(id: newId('fl'), message: 'The inner function x^2 also has a derivative. Is it used here?', pattern: 'Forgets inner derivative', concept: 'Chain rule', quote: 'cos(x^2)', y: 70, h: 44),
+      ]),
+    ]);
+    notebooks.insert(0, n);
+    log('slip', 'Chain rule', 'Forgets inner derivative');
+    log('fixed', 'Derivatives', 'Power rule');
+    log('retest_pass', 'Functions', 'Demo');
+    log('page', 'Composition', 'demo');
+    changed();
+    return n;
+  }
+
   void remove(Notebook n) { notebooks.remove(n); changed(); }
 
   void log(String kind, String concept, String text) {
@@ -124,7 +145,7 @@ class Store extends ChangeNotifier {
   }
 
   List<String> get concepts {
-    final seen = <String>[];
+    final seen = [...conceptPath];
     for (final e in evidence) { if (!seen.any((s) => s.toLowerCase() == e.concept.toLowerCase())) seen.add(e.concept); }
     for (final n in notebooks) { if (n.concept.isNotEmpty && !seen.any((s) => s.toLowerCase() == n.concept.toLowerCase())) seen.add(n.concept); }
     return seen;

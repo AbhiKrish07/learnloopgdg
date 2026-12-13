@@ -100,7 +100,7 @@ class Library extends StatelessWidget {
           Row(children: [Expanded(child: Text('Library', style: h1(38))), NbBtn('New notebook', icon: Icons.add_rounded, onTap: () => _new(context))]),
           const SizedBox(height: 20),
           if (s.notebooks.isEmpty)
-            NbCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('Start your first notebook', style: serif(28)), const SizedBox(height: 8), const Text('Write or draw like paper. The Coach watches quietly and flags slips, and the Studio turns your sources into study material.', style: TextStyle(color: C.mute, height: 1.5)), const SizedBox(height: 16), NbBtn('New notebook', onTap: () => _new(context))]))
+            NbCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('Start your first notebook', style: serif(28)), const SizedBox(height: 8), const Text('Write or draw like paper. The Coach watches quietly and flags slips, and the Studio turns your sources into study material.', style: TextStyle(color: C.mute, height: 1.5)), const SizedBox(height: 16), Wrap(spacing: 12, runSpacing: 10, children: [NbBtn('New notebook', onTap: () => _new(context)), NbBtn('Try the demo notebook', primary: false, onTap: () { final nb = s.loadDemo(); Navigator.push(context, MaterialPageRoute(builder: (_) => NotebookScreen(s, nb))); })])]))
           else
             Wrap(spacing: 22, runSpacing: 22, children: [
               for (final nb in s.notebooks)
