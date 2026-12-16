@@ -24,7 +24,7 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   int ix = 0;
   Store get s => widget.store;
-  static const nav = [('Library', Icons.menu_book_rounded), ('Growth', Icons.trending_up_rounded), ('Path', Icons.route_rounded), ('Check', Icons.fact_check_outlined), ('Settings', Icons.settings_rounded)];
+  static const nav = [('Library', Icons.menu_book_rounded), ('Files', Icons.folder_copy_outlined), ('Growth', Icons.trending_up_rounded), ('Path', Icons.route_rounded), ('Check', Icons.fact_check_outlined), ('Settings', Icons.settings_rounded)];
 
   @override
   void initState() {
@@ -39,9 +39,10 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _body() {
     switch (ix) {
       case 0: return Library(s);
-      case 1: return Growth(s);
-      case 2: return PathView(s);
-      case 3: return CheckView(s);
+      case 1: return FilesView(s);
+      case 2: return Growth(s);
+      case 3: return PathView(s);
+      case 4: return CheckView(s);
       default: return SettingsScreen(s, embedded: true, onSignOut: widget.onSignOut);
     }
   }
@@ -311,6 +312,79 @@ class _CheckViewState extends State<CheckView> {
             NbBtn('Retest me on this', onTap: () => showRetest(context, s, pattern: '${r!['pattern']}', concept: '${r!['concept']}')),
           ],
         ],
+      ])),
+    );
+  }
+}
+
+
+/// Every source from every notebook in one place, so files can be found without opening each notebook.
+class FilesView extends StatefulWidget {
+  const FilesView(this.s, {super.key});
+  final Store s;
+  @override
+  State<FilesView> createState() => _FilesViewState();
+}
+
+class _FilesViewState extends State<FilesView> {
+  final find = TextEditingController();
+  String kind = 'all'; // all pdf paper note
+
+  @override
+  void dispose() { find.dispose(); super.dispose(); }
+
+  List<(Notebook, Paper)> get items {
+    final q = find.text.trim().toLowerCase();
+    return [
+      for (final n in widget.s.notebooks)
+        for (final p in n.sources)
+          if ((kind == 'all' || (kind == 'pdf' ? p.kind == 'pdf' : kind == 'note' ? p.kind == 'note' : p.kind != 'pdf' && p.kind != 'note')) &&
+              (q.isEmpty || '${p.title} ${p.authorLine} ${n.title} ${n.folder}'.toLowerCase().contains(q)))
+            (n, p),
+    ];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final list = items;
+    final total = widget.s.notebooks.fold<int>(0, (a, n) => a + n.sources.length);
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(24),
+      child: Centered(max: 860, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('Files', style: h1(38)),
+        const SizedBox(height: 6),
+        Text('$total source${total == 1 ? '' : 's'} across ${widget.s.notebooks.length} notebook${widget.s.notebooks.length == 1 ? '' : 's'}. Add files from inside a notebook, on its Studio tab.', style: const TextStyle(color: C.mute)),
+        const SizedBox(height: 16),
+        NbField(controller: find, hint: 'Search files by name, author or notebook', onChanged: (_) => setState(() {}), suffix: const Icon(Icons.search_rounded)),
+        const SizedBox(height: 12),
+        SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: [
+          for (final k in const [('all', 'All'), ('pdf', 'PDFs'), ('paper', 'Papers'), ('note', 'Pasted text')])
+            Padding(padding: const EdgeInsets.only(right: 8), child: NbBtn(k.$2, small: true, primary: kind == k.$1, onTap: () => setState(() => kind = k.$1))),
+        ])),
+        const SizedBox(height: 16),
+        if (total == 0)
+          const NbCard(child: Text('No files yet. Open a notebook, go to Studio, and add a PDF, a paper or pasted text. It will show up here.', style: TextStyle(height: 1.5)))
+        else if (list.isEmpty)
+          const Text('No file matches that.', style: TextStyle(color: C.mute)),
+        for (final (nb, p) in list)
+          Padding(padding: const EdgeInsets.only(bottom: 12), child: NbCard(
+            shadow: false,
+            padding: const EdgeInsets.all(14),
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => NotebookScreen(widget.s, nb))),
+            child: Row(children: [
+              Icon(p.kind == 'pdf' ? Icons.picture_as_pdf_outlined : p.kind == 'note' ? Icons.notes_rounded : Icons.article_outlined, size: 28),
+              const SizedBox(width: 14),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(p.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                const SizedBox(height: 4),
+                Text('${p.meta}  ·  in ${nb.title}${nb.folder.isEmpty ? '' : ' / ${nb.folder}'}', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: C.mute, fontSize: 13)),
+              ])),
+              IconButton(tooltip: 'Remove from notebook', icon: const Icon(Icons.delete_outline_rounded), onPressed: () async {
+                final y = await showDialog<bool>(context: context, builder: (c) => AlertDialog(title: Text('Remove "${p.title}"?'), content: Text('It is removed from "${nb.title}". Answers and documents already made from it keep their citations.'), actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')), NbBtn('Remove', small: true, onTap: () => Navigator.pop(c, true))]));
+                if (y == true) { nb.sources.remove(p); widget.s.changed(); setState(() {}); }
+              }),
+            ]),
+          )),
       ])),
     );
   }

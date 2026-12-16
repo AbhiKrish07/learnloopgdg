@@ -37,4 +37,4 @@ Not built yet (compared with GoodNotes): annotating imported PDFs, text boxes yo
 - **Loop, the study buddy:** a purple blob drawn in code (`lib/src/buddy.dart`). It is the Coach button and the panel header, and changes mood: calm, alert when the Coach finds a slip, thinking while the AI works.
 - **Study tab (AI):** tidy my notes, summarise, key terms, cheat sheet, 5-day study plan, explain simply. Results come from your own notes only; add any result as a new page or copy it.
 - **Folders:** create folders in the Library, move notebooks into them with the folder icon, delete a folder without losing its notebooks.
-- **Files:** PDFs you add as sources are stored inside their notebook. There is no separate file manager yet.
+- **Files tab:** every source (PDF, paper, pasted text) from every notebook in one list, with search, type filters, open its notebook, and remove. Files are still added from a notebook's Studio tab.
