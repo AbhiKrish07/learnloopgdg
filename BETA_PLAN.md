@@ -66,3 +66,9 @@ Collaboration, payments, institution features, native App Store packaging, space
 | Paraphrase search | Built: embeddings (256 numbers per passage) blended with keyword search; indexed lazily on the first question; falls back to keywords on any failure. Tested with mocks only. |
 | Phone walkthrough | Library, notebook, flag sheet, Growth, Path, Check, Settings checked at 390 px wide. Studio and large-text size not checked. |
 | iPad, iOS and macOS builds | Not started. Needs a Mac with Xcode set up and an iPad with Pencil. |
+
+## iPad simulator check (iPad Pro 11-inch M5, iOS 27.2 simulator)
+- `flutter build ios --simulator` works; CocoaPods is not needed (Swift Package Manager is used).
+- App starts, onboarding, sidebar layout, notebook toolbar and a finger-drawn stroke work.
+- Found and fixed: pages were vertically centred on tall screens (home row now stretches).
+- **Still needs a real iPad with Apple Pencil:** pressure, latency, palm rejection, undo, zoom; and a device build with your Apple signing team.

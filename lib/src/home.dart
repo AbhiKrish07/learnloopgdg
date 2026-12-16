@@ -54,7 +54,7 @@ class _HomeScreenState extends State<HomeScreen> {
         decoration: const BoxDecoration(color: C.panel, border: Border(top: BorderSide(color: C.ink, width: 2.5))),
         child: SafeArea(child: Row(children: [for (var i = 0; i < nav.length; i++) Expanded(child: InkWell(onTap: () => setState(() => ix = i), child: Container(padding: const EdgeInsets.symmetric(vertical: 10), color: ix == i ? C.accent : null, child: Column(mainAxisSize: MainAxisSize.min, children: [Icon(nav[i].$2, color: C.ink), Text(nav[i].$1, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700))]))))])),
       ),
-      body: SafeArea(child: Row(children: [
+      body: SafeArea(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (wide) Container(
           width: 220, padding: const EdgeInsets.all(16),
           decoration: const BoxDecoration(color: C.panel, border: Border(right: BorderSide(color: C.ink, width: 2.5))),

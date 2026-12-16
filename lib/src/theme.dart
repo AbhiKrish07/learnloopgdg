@@ -239,7 +239,7 @@ class Centered extends StatelessWidget {
   final Widget child;
   final double max;
   @override
-  Widget build(BuildContext context) => Align(alignment: Alignment.topCenter, child: ConstrainedBox(constraints: BoxConstraints(maxWidth: max), child: child));
+  Widget build(BuildContext context) => Align(alignment: Alignment.topCenter, heightFactor: 1, child: ConstrainedBox(constraints: BoxConstraints(maxWidth: max), child: child));
 }
 
 /// Short note. Errors stay longer and can be dismissed.
