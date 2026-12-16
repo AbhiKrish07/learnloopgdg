@@ -117,11 +117,23 @@ class _StudioViewState extends State<StudioView> {
     final wide = MediaQuery.sizeOf(context).width > 900;
     final left = _sources();
     final right = _make();
+    final label = _gens.where((g) => g.$1 == making).map((g) => g.$2).firstOrNull;
     return SingleChildScrollView(
       padding: const EdgeInsets.all(20),
       child: Centered(
         max: 1180,
-        child: wide ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: left), const SizedBox(width: 24), Expanded(child: right)]) : Column(children: [left, const SizedBox(height: 24), right]),
+        child: Column(children: [
+          if (label != null || asking)
+            Container(
+              width: double.infinity, margin: const EdgeInsets.only(bottom: 16), padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(color: C.slip, borderRadius: BorderRadius.circular(12), border: Border.all(color: C.ink, width: 2)),
+              child: Row(children: [
+                const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.5, color: C.ink)),
+                const SizedBox(width: 12),
+                Expanded(child: Text(label != null ? 'Making your ${label.toLowerCase()}… this can take 10 to 30 seconds.' : 'Reading your notes and sources…', style: const TextStyle(fontWeight: FontWeight.w600))),
+              ]),
+            ),
+          wide ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: left), const SizedBox(width: 24), Expanded(child: right)]) : Column(children: [left, const SizedBox(height: 24), right])]),
       ),
     );
   }
@@ -163,6 +175,7 @@ class _StudioViewState extends State<StudioView> {
           })),
         ])),
         const SizedBox(height: 16),
+        if (nb.sources.isEmpty) const Padding(padding: EdgeInsets.only(bottom: 12), child: Text('No sources yet. Upload a PDF, search for papers or paste text above. You can still make flashcards, a quiz or a mind map from your own notes.', style: TextStyle(color: C.mute, height: 1.5))),
         if (nb.sources.length > 1) const Padding(padding: EdgeInsets.only(bottom: 8), child: Text('Tick the sources the AI should read. None ticked means all.', style: TextStyle(color: C.mute, fontSize: 13))),
         for (final p in nb.sources) Padding(padding: const EdgeInsets.only(bottom: 10), child: NbRow(
           onTap: () => showPaper(context, p),
@@ -179,6 +192,7 @@ class _StudioViewState extends State<StudioView> {
         const SizedBox(height: 24),
         Text('Ask your sources', style: serif(26)),
         const SizedBox(height: 10),
+        if (nb.chat.isEmpty) const Padding(padding: EdgeInsets.only(bottom: 10), child: Text('Try: "How does what I wrote compare with my sources?" or "Where do my sources disagree?"', style: TextStyle(color: C.mute, height: 1.5))),
         for (final m in nb.chat.takeLast(8)) Padding(padding: const EdgeInsets.only(bottom: 10), child: NbCard(shadow: false, color: m.role == 'user' ? C.slip : C.panel, padding: const EdgeInsets.all(14), child: m.role == 'user' ? Text(m.text, style: const TextStyle(fontWeight: FontWeight.w600)) : Cited(m.text, m.refs, style: const TextStyle(fontSize: 15, height: 1.6)))),
         if (asking) const Padding(padding: EdgeInsets.all(8), child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.5, color: C.ink))),
         Row(children: [Expanded(child: NbField(controller: ask, hint: 'Ask a question', onSubmitted: (_) => _ask())), const SizedBox(width: 8), NbBtn('', icon: Icons.arrow_upward_rounded, onTap: asking ? null : _ask)]),

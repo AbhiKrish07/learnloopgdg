@@ -36,6 +36,7 @@ class Store extends ChangeNotifier {
   final String userId;
   final bool cloud; // signed in to the online account: notebooks sync and AI goes through the server
   String syncStatus = '';
+  bool saving = false; // true between an edit and the write finishing
   Timer? _push;
   static const agentNames = ['Spotter', 'Coach', 'Visualizer', 'Wonder', 'Recall', 'Sources'];
   late AiConfig cfg;
@@ -151,6 +152,7 @@ class Store extends ChangeNotifier {
 
   /// Debounced save so typing and drawing stay smooth.
   void changed() {
+    saving = true;
     notifyListeners();
     _t?.cancel();
     _t = Timer(const Duration(milliseconds: 500), flush);
@@ -166,6 +168,8 @@ class Store extends ChangeNotifier {
   Future<void> flush() async {
     await _db.put('data:$userId', jsonEncode(_snapshot()));
     await _p.setInt('localAt:$userId', DateTime.now().millisecondsSinceEpoch);
+    saving = false;
+    notifyListeners();
     if (cloud) {
       _push?.cancel();
       _push = Timer(const Duration(seconds: 3), _pushNow);

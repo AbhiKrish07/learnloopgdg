@@ -242,4 +242,14 @@ class Centered extends StatelessWidget {
   Widget build(BuildContext context) => Align(alignment: Alignment.topCenter, child: ConstrainedBox(constraints: BoxConstraints(maxWidth: max), child: child));
 }
 
-void toast(BuildContext c, String m) => ScaffoldMessenger.of(c).showSnackBar(SnackBar(content: Text(m)));
+/// Short note. Errors stay longer and can be dismissed.
+void toast(BuildContext c, String m, {bool error = false}) {
+  final sm = ScaffoldMessenger.of(c);
+  sm.hideCurrentSnackBar();
+  sm.showSnackBar(SnackBar(
+    content: Text(m),
+    duration: Duration(seconds: error ? 12 : 4),
+    backgroundColor: error ? C.bad : null,
+    action: error ? SnackBarAction(label: 'Dismiss', textColor: Colors.white, onPressed: sm.hideCurrentSnackBar) : null,
+  ));
+}

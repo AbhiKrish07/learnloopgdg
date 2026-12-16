@@ -39,7 +39,10 @@ class _NotebookScreenState extends State<NotebookScreen> {
   int get openFlags => nb.pages.fold(0, (a, p) => a + p.flags.where((f) => f.status == 'open').length);
 
   @override
-  void dispose() { _timer?.cancel(); super.dispose(); }
+  void initState() { super.initState(); s.addListener(_r); }
+  void _r() { if (mounted) setState(() {}); }
+  @override
+  void dispose() { s.removeListener(_r); _timer?.cancel(); super.dispose(); }
 
   DateTime? _lastAuto;
 
@@ -112,6 +115,7 @@ class _NotebookScreenState extends State<NotebookScreen> {
     if (r == null) return;
     f.status = r;
     if (r == 'fixed') s.log('fixed', f.concept.isEmpty ? nb.concept : f.concept, f.pattern);
+    if (r == 'disputed') s.log('disputed', f.concept.isEmpty ? nb.concept : f.concept, f.pattern);
     s.changed();
     setState(() {});
     if (r == 'confirmed' && mounted) { await showRetest(context, s, pattern: f.pattern.isEmpty ? f.message : f.pattern, concept: f.concept.isEmpty ? nb.concept : f.concept); }
@@ -167,14 +171,15 @@ class _NotebookScreenState extends State<NotebookScreen> {
   @override
   Widget build(BuildContext context) {
     final wide = MediaQuery.sizeOf(context).width > 900;
+    final narrow = MediaQuery.sizeOf(context).width < 600;
     final p = page;
     return Scaffold(
       backgroundColor: C.bg,
       body: SafeArea(
         child: Stack(children: [
           Column(children: [
-            _top(),
-            Expanded(child: tab == 0 ? _writing(wide, p) : StudioView(s, nb)),
+            _top(narrow),
+            Expanded(child: tab == 0 ? _writing(wide, p, narrow) : StudioView(s, nb)),
           ]),
           if (tab == 0 && s.agents['Coach']!)
             Positioned(
@@ -193,26 +198,47 @@ class _NotebookScreenState extends State<NotebookScreen> {
     );
   }
 
-  Widget _top() => Container(
-        padding: const EdgeInsets.fromLTRB(8, 8, 16, 8),
-        decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: C.ink, width: 2.5)), color: C.panel),
+  String get _statusLine => checking ? 'Coach is checking this page…' : !s.underCap ? 'Daily AI limit reached' : status == 'Idle' ? '' : status;
+
+  Widget _top(bool narrow) => Container(
+        padding: const EdgeInsets.fromLTRB(4, 6, 12, 6),
+        decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: C.ink, width: 2)), color: C.panel),
         child: Row(children: [
           IconButton(tooltip: 'Library', onPressed: () => Navigator.pop(context), icon: const Icon(Icons.arrow_back_rounded)),
-          Expanded(child: Text(nb.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: serif(24))),
-          PopupMenuButton<String>(
-            tooltip: 'Concept',
-            onSelected: (v) { nb.concept = v; s.changed(); setState(() {}); },
-            itemBuilder: (_) => [for (final c in conceptPath) PopupMenuItem(value: c, child: Text(c))],
-            child: Padding(padding: const EdgeInsets.only(right: 8), child: NbChip(nb.concept.isEmpty ? 'Tag concept' : nb.concept, fill: C.slip)),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(nb.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: serif(narrow ? 20 : 24)),
+            Row(children: [
+              Icon(s.saving ? Icons.sync_rounded : Icons.check_circle_outline_rounded, size: 13, color: C.mute),
+              const SizedBox(width: 4),
+              Text(s.saving ? 'Saving…' : 'Saved', style: const TextStyle(fontSize: 12, color: C.mute)),
+              if (_statusLine.isNotEmpty) Flexible(child: Text('  ·  $_statusLine', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: !s.underCap ? C.bad : C.mute))),
+            ]),
+          ])),
+          if (!narrow) ...[
+            PopupMenuButton<String>(
+              tooltip: 'Concept',
+              onSelected: (v) { nb.concept = v; s.changed(); setState(() {}); },
+              itemBuilder: (_) => [for (final c in conceptPath) PopupMenuItem(value: c, child: Text(c))],
+              child: Padding(padding: const EdgeInsets.only(right: 8), child: NbChip(nb.concept.isEmpty ? 'Tag concept' : nb.concept, fill: C.slip)),
+            ),
+            IconButton(tooltip: 'Copy as Markdown', onPressed: _export, icon: const Icon(Icons.ios_share_rounded)),
+          ] else PopupMenuButton<String>(
+            tooltip: 'More',
+            onSelected: (v) { if (v == 'export') { _export(); } else { nb.concept = v; s.changed(); setState(() {}); } },
+            itemBuilder: (_) => [
+              const PopupMenuItem(value: 'export', child: Text('Copy as Markdown')),
+              const PopupMenuDivider(),
+              for (final c in conceptPath) PopupMenuItem(value: c, child: Text('Concept: $c${nb.concept == c ? '  ✓' : ''}')),
+            ],
+            icon: const Icon(Icons.more_vert_rounded),
           ),
-          IconButton(tooltip: 'Copy as Markdown', onPressed: _export, icon: const Icon(Icons.ios_share_rounded)),
           Seg<int>(options: const {0: 'Notebook', 1: 'Studio'}, value: tab, onChanged: (v) => setState(() => tab = v)),
         ]),
       );
 
-  Widget _writing(bool wide, NbPage p) {
+  Widget _writing(bool wide, NbPage p, bool narrow) {
     return Column(children: [
-      _toolbar(),
+      _toolbar(narrow),
       SizedBox(
         height: 52,
         child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6), children: [
@@ -254,25 +280,55 @@ class _NotebookScreenState extends State<NotebookScreen> {
         ])),
       );
 
-  Widget _toolbar() {
+  void _moreTools() => showModalBottomSheet(
+        context: context,
+        backgroundColor: C.panel,
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20)), side: BorderSide(color: C.ink, width: 2.5)),
+        builder: (ctx) => StatefulBuilder(builder: (ctx, set) => Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Lb('Ink colour'),
+            const SizedBox(height: 10),
+            Row(children: [for (final c in penColors) GestureDetector(onTap: () { setState(() => color = c); set(() {}); }, child: Container(width: 36, height: 36, margin: const EdgeInsets.only(right: 12), decoration: BoxDecoration(color: Color(c), shape: BoxShape.circle, border: Border.all(color: C.ink, width: color == c ? 4 : 2))))]),
+            const SizedBox(height: 16),
+            const Lb('Line width'),
+            Slider(value: width, min: 1.5, max: 8, onChanged: (v) { setState(() => width = v); set(() {}); }, activeColor: C.ink),
+            const SizedBox(height: 8),
+            Wrap(spacing: 10, runSpacing: 10, children: [
+              NbBtn('Redo', primary: false, small: true, icon: Icons.redo_rounded, onTap: sheet.currentState?.canRedo == true ? () { sheet.currentState!.redo(); Navigator.pop(ctx); setState(() {}); } : null),
+              NbBtn('Check this page now', small: true, onTap: () { Navigator.pop(ctx); _spot(manual: true); }),
+            ]),
+          ]),
+        )),
+      );
+
+  Widget _toolbar(bool narrow) {
     Widget t(String id, IconData i, String tip) => Padding(
           padding: const EdgeInsets.only(right: 6),
           child: Tooltip(message: tip, child: GestureDetector(
             onTap: () => setState(() => tool = id),
-            child: Container(width: 44, height: 44, decoration: BoxDecoration(color: tool == id ? C.accent : C.panel, borderRadius: BorderRadius.circular(12), border: Border.all(color: C.ink, width: 2.5)), child: Icon(i, size: 22, color: C.ink)),
+            child: Container(width: 44, height: 44, decoration: BoxDecoration(color: tool == id ? C.accent : C.panel, borderRadius: BorderRadius.circular(12), border: Border.all(color: C.ink, width: 2)), child: Icon(i, size: 22, color: C.ink)),
           )),
         );
     final st = sheet.currentState;
+    final tools = [t('pen', Icons.edit_rounded, 'Pen'), t('marker', Icons.brush_rounded, 'Highlighter'), t('eraser', Icons.cleaning_services_rounded, 'Eraser'), t('text', Icons.text_fields_rounded, 'Type')];
+    final undo = IconButton(tooltip: 'Undo', onPressed: st?.canUndo == true ? () { st!.undo(); setState(() {}); } : null, icon: const Icon(Icons.undo_rounded));
+    if (narrow) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(12, 8, 8, 2),
+        child: Row(children: [...tools, undo, IconButton(tooltip: 'More tools', onPressed: _moreTools, icon: const Icon(Icons.tune_rounded))]),
+      );
+    }
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
       child: Row(children: [
-        t('pen', Icons.edit_rounded, 'Pen'), t('marker', Icons.brush_rounded, 'Highlighter'), t('eraser', Icons.cleaning_services_rounded, 'Eraser'), t('text', Icons.text_fields_rounded, 'Type'),
+        ...tools,
         const SizedBox(width: 8),
         for (final c in penColors)
           GestureDetector(onTap: () => setState(() => color = c), child: Container(width: 28, height: 28, margin: const EdgeInsets.only(right: 8), decoration: BoxDecoration(color: Color(c), shape: BoxShape.circle, border: Border.all(color: C.ink, width: color == c ? 4 : 2)))),
         SizedBox(width: 110, child: Slider(value: width, min: 1.5, max: 8, onChanged: (v) => setState(() => width = v), activeColor: C.ink)),
-        IconButton(tooltip: 'Undo', onPressed: st?.canUndo == true ? () { st!.undo(); setState(() {}); } : null, icon: const Icon(Icons.undo_rounded)),
+        undo,
         IconButton(tooltip: 'Redo', onPressed: st?.canRedo == true ? () { st!.redo(); setState(() {}); } : null, icon: const Icon(Icons.redo_rounded)),
         NbBtn(checking ? 'Checking' : 'Check page', small: true, primary: false, busy: checking, onTap: () => _spot(manual: true)),
       ]),

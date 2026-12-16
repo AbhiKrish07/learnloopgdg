@@ -135,7 +135,7 @@ class Growth extends StatelessWidget {
         const SizedBox(height: 6),
         const Text('Mastery comes from what you proved, not from time spent.', style: TextStyle(color: C.mute)),
         const SizedBox(height: 20),
-        if (cs.isEmpty) const NbCard(child: Text('Nothing yet. Write in a notebook and fix a slip or pass a retest.')),
+        if (s.evidence.isEmpty) const Padding(padding: EdgeInsets.only(bottom: 16), child: NbCard(child: Text('Nothing proved yet. Your progress here comes from what you do: fix a slip the Coach finds, pass a retest, a quiz or a course level. Time spent does not count.', style: TextStyle(height: 1.5)))),
         for (final c in cs) Padding(padding: const EdgeInsets.only(bottom: 14), child: NbCard(shadow: false, padding: const EdgeInsets.all(16), child: Row(children: [
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(c, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),

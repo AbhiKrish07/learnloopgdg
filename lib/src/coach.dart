@@ -81,7 +81,7 @@ class CoachPanelState extends State<CoachPanel> {
     if (!chips.contains(chip) && chips.isNotEmpty) chip = chips.first;
     final shown = cards.where((c) => switch (chip) { 'Wonder' => c.kind == 'questions', 'Visualize' => c.kind == 'sim', 'Recall' => c.kind == 'quiz', _ => c.kind == 'text' || c.kind == 'answer' }).toList();
     return Container(
-      constraints: const BoxConstraints(maxHeight: 640),
+      constraints: BoxConstraints(maxHeight: (MediaQuery.sizeOf(context).height * .62).clamp(320, 640).toDouble()),
       decoration: BoxDecoration(color: C.panel, borderRadius: BorderRadius.circular(18), border: Border.all(color: C.ink, width: 2.5), boxShadow: const [BoxShadow(color: C.ink, offset: Offset(6, 6))]),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         Padding(
@@ -231,20 +231,34 @@ class _HintSheetState extends State<_HintSheet> {
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(26),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-          const Lb('Something to check'),
+          const Lb('The Coach noticed something'),
           const SizedBox(height: 10),
           Text(f.message, style: serif(24, h: 1.3)),
-          if (f.pattern.isNotEmpty) ...[const SizedBox(height: 10), NbChip(f.pattern, fill: C.slip)],
+          if (f.quote.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            const Lb('Flagged text'),
+            const SizedBox(height: 6),
+            Container(width: double.infinity, padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: C.slip, borderRadius: BorderRadius.circular(10), border: Border.all(color: C.ink, width: 2)), child: Text(f.quote, style: const TextStyle(fontSize: 16))),
+          ],
           const SizedBox(height: 14),
+          Text('Why: it looks like ${f.pattern.isEmpty ? 'a slip' : '"${f.pattern}"'}${f.concept.isEmpty ? '' : ' in ${f.concept}'}. The Coach can be wrong, so you decide.', style: const TextStyle(color: C.mute, height: 1.5)),
+          const SizedBox(height: 16),
           if (f.hints.isEmpty) const Text('Look at this again before I help. Can you spot it?', style: TextStyle(height: 1.5, fontSize: 16)),
           for (final h in f.hints) Padding(padding: const EdgeInsets.only(bottom: 12), child: Text(h, style: const TextStyle(height: 1.55, fontSize: 16))),
           const SizedBox(height: 6),
           if (f.hints.length < 4) NbBtn(busy ? 'Thinking…' : labels[f.hints.length], busy: busy, onTap: _more) else NbBtn('I was wrong, retest me', onTap: () => Navigator.pop(context, 'confirmed')),
+          const SizedBox(height: 18),
+          NbCard(shadow: false, color: C.panel, padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('Think this is correct?', style: TextStyle(fontWeight: FontWeight.w800)),
+            const SizedBox(height: 4),
+            const Text('Tell the Coach it is wrong. It will not flag this again and we count it as a false alarm.', style: TextStyle(color: C.mute, height: 1.4)),
+            const SizedBox(height: 10),
+            SizedBox(width: double.infinity, child: NbBtn('This is correct, ignore the flag', onTap: () => Navigator.pop(context, 'disputed'))),
+          ])),
           const SizedBox(height: 14),
           Wrap(spacing: 10, runSpacing: 10, children: [
             NbBtn('I fixed it', primary: false, small: true, onTap: () => Navigator.pop(context, 'fixed')),
-            NbBtn("I'm right", primary: false, small: true, onTap: () => Navigator.pop(context, 'disputed')),
-            NbBtn('Dismiss', primary: false, small: true, onTap: () => Navigator.pop(context, 'dismissed')),
+            NbBtn('Dismiss for now', primary: false, small: true, onTap: () => Navigator.pop(context, 'dismissed')),
           ]),
         ]),
       ),

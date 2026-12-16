@@ -41,9 +41,9 @@ Future<T?> guarded<T>(BuildContext context, Future<T> Function() job) async {
   try {
     return await job();
   } on AiException catch (e) {
-    if (context.mounted) toast(context, e.message);
+    if (context.mounted) toast(context, e.message, error: true);
   } catch (e) {
-    if (context.mounted) toast(context, 'Something went wrong. Try again.');
+    if (context.mounted) toast(context, 'Something went wrong. Try again.', error: true);
   }
   return null;
 }
