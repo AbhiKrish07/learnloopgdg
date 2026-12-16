@@ -86,6 +86,7 @@ class Library extends StatefulWidget {
 class _LibraryState extends State<Library> {
   Store get s => widget.s;
   final find = TextEditingController();
+  String? folder; // null = every notebook
 
   @override
   void dispose() { find.dispose(); super.dispose(); }
@@ -94,8 +95,48 @@ class _LibraryState extends State<Library> {
   List<Notebook> get shown {
     final q = find.text.trim().toLowerCase();
     final all = [...s.notebooks]..sort((a, b) => a.favorite == b.favorite ? 0 : (a.favorite ? -1 : 1));
-    if (q.isEmpty) return all;
+    final inFolder = folder == null ? all : all.where((n) => n.folder == folder).toList();
+    if (q.isEmpty) return inFolder;
     return all.where((n) => '${n.title} ${n.subject} ${n.concept} ${n.pages.map((p) => '${p.text} ${p.ocr} ${p.nodes.map((x) => '${x.title} ${x.body}').join(' ')}').join(' ')}'.toLowerCase().contains(q)).toList();
+  }
+
+  Future<void> _newFolder() async {
+    final t = TextEditingController();
+    final ok = await showDialog<bool>(context: context, builder: (c) => AlertDialog(
+      title: Text('New folder', style: serif(24)),
+      content: SizedBox(width: 380, child: NbField(controller: t, autofocus: true, hint: 'Folder name, e.g. Semester 2')),
+      actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')), NbBtn('Create', small: true, onTap: () => Navigator.pop(c, true))],
+    ));
+    final n = t.text.trim();
+    if (ok == true && n.isNotEmpty && !s.folders.contains(n)) { s.folders.add(n); s.changed(); setState(() => folder = n); }
+  }
+
+  Future<void> _deleteFolder(String f) async {
+    final y = await showDialog<bool>(context: context, builder: (c) => AlertDialog(title: Text('Delete folder "$f"?'), content: const Text('The notebooks inside move back to the main Library. Nothing else is deleted.'), actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')), NbBtn('Delete folder', small: true, onTap: () => Navigator.pop(c, true))]));
+    if (y == true) {
+      for (final n in s.notebooks) { if (n.folder == f) n.folder = ''; }
+      s.folders.remove(f);
+      s.changed();
+      setState(() => folder = null);
+    }
+  }
+
+  Future<void> _move(Notebook nb) async {
+    final pick = await showModalBottomSheet<String>(context: context, backgroundColor: C.panel, shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20)), side: BorderSide(color: C.ink, width: 2.5)), builder: (c) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
+      Padding(padding: const EdgeInsets.all(16), child: Text('Move to folder', style: serif(22))),
+      ListTile(leading: const Icon(Icons.folder_off_outlined), title: const Text('No folder'), selected: nb.folder.isEmpty, onTap: () => Navigator.pop(c, '')),
+      for (final f in s.folders) ListTile(leading: const Icon(Icons.folder_outlined), title: Text(f), selected: nb.folder == f, onTap: () => Navigator.pop(c, f)),
+      ListTile(leading: const Icon(Icons.create_new_folder_outlined), title: const Text('New folder…'), onTap: () => Navigator.pop(c, '\u0000new')),
+      const SizedBox(height: 8),
+    ])));
+    if (pick == null) return;
+    if (pick == '\u0000new') {
+      await _newFolder();
+      if (folder != null) { nb.folder = folder!; s.changed(); }
+      return;
+    }
+    nb.folder = pick;
+    s.changed();
   }
 
   Future<void> _rename(Notebook nb) async {
@@ -117,6 +158,7 @@ class _LibraryState extends State<Library> {
     ));
     if (ok == true && t.text.trim().isNotEmpty && context.mounted) {
       final nb = s.add(t.text.trim(), sub.text.trim());
+      if (folder != null) nb.folder = folder!;
       Navigator.push(context, MaterialPageRoute(builder: (_) => NotebookScreen(s, nb)));
     }
   }
@@ -128,7 +170,13 @@ class _LibraryState extends State<Library> {
           Row(children: [Expanded(child: Text('Library', style: h1(38))), NbBtn('New notebook', icon: Icons.add_rounded, onTap: () => _new(context))]),
           const SizedBox(height: 14),
           if (s.notebooks.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 16), child: NbField(controller: find, hint: 'Search all notebooks', onChanged: (_) => setState(() {}), suffix: find.text.isEmpty ? const Icon(Icons.search_rounded) : IconButton(icon: const Icon(Icons.close_rounded), onPressed: () { find.clear(); setState(() {}); }))),
-          if (s.notebooks.isNotEmpty && shown.isEmpty) const Padding(padding: EdgeInsets.only(top: 8), child: Text('No notebook matches that search.', style: TextStyle(color: C.mute))),
+          if (s.notebooks.isNotEmpty || s.folders.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 16), child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: [
+            Padding(padding: const EdgeInsets.only(right: 8), child: NbBtn('All', small: true, primary: folder == null, onTap: () => setState(() => folder = null))),
+            for (final f in s.folders) Padding(padding: const EdgeInsets.only(right: 8), child: NbBtn(f, small: true, icon: Icons.folder_outlined, primary: folder == f, onTap: () => setState(() => folder = f))),
+            NbBtn('New folder', small: true, primary: false, icon: Icons.create_new_folder_outlined, onTap: _newFolder),
+            if (folder != null) Padding(padding: const EdgeInsets.only(left: 8), child: IconButton(tooltip: 'Delete this folder', icon: const Icon(Icons.delete_outline_rounded), onPressed: () => _deleteFolder(folder!))),
+          ]))),
+          if (s.notebooks.isNotEmpty && shown.isEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text('${folder != null && find.text.isEmpty ? 'This folder is empty. Use the folder icon on a notebook to move it here.' : 'No notebook matches that search.'}', style: const TextStyle(color: C.mute))),
           if (s.notebooks.isEmpty)
             NbCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('Start your first notebook', style: serif(28)), const SizedBox(height: 8), const Text('Write or draw like paper. The Coach watches quietly and flags slips, and the Studio turns your sources into study material.', style: TextStyle(color: C.mute, height: 1.5)), const SizedBox(height: 16), Wrap(spacing: 12, runSpacing: 10, children: [NbBtn('New notebook', onTap: () => _new(context)), NbBtn('Try the demo notebook', primary: false, onTap: () { final nb = s.loadDemo(); Navigator.push(context, MaterialPageRoute(builder: (_) => NotebookScreen(s, nb))); })])]))
           else
@@ -136,12 +184,14 @@ class _LibraryState extends State<Library> {
               for (final nb in shown)
                 SizedBox(width: 250, height: 190, child: Stack(children: [
                   NbCard(color: C.covers[nb.color % 5], onLongPress: () => _rename(nb), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => NotebookScreen(s, nb))), child: SizedBox(width: double.infinity, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    const SizedBox(height: 26), // room for the folder, star and delete buttons
                     if (nb.subject.isNotEmpty) Lb(nb.subject, color: C.ink),
                     const SizedBox(height: 6),
-                    Text(nb.title, maxLines: 3, overflow: TextOverflow.ellipsis, style: serif(24, h: 1.15)),
+                    Text(nb.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: serif(24, h: 1.15)),
                     const Spacer(),
                     Text('${nb.pages.length} page${nb.pages.length == 1 ? '' : 's'} · ${nb.sources.length} source${nb.sources.length == 1 ? '' : 's'}', style: const TextStyle(fontSize: 13)),
                   ]))),
+                  Positioned(right: 76, top: 4, child: IconButton(tooltip: 'Move to folder', icon: Icon(nb.folder.isEmpty ? Icons.folder_outlined : Icons.folder_rounded, size: 21), onPressed: () => _move(nb))),
                   Positioned(right: 40, top: 4, child: IconButton(tooltip: nb.favorite ? 'Remove from favourites' : 'Add to favourites', icon: Icon(nb.favorite ? Icons.star_rounded : Icons.star_border_rounded, size: 22), onPressed: () { nb.favorite = !nb.favorite; s.changed(); })),
                   Positioned(right: 4, top: 4, child: IconButton(tooltip: 'Delete', icon: const Icon(Icons.delete_outline_rounded, size: 20), onPressed: () async {
                     final y = await showDialog<bool>(context: context, builder: (c) => AlertDialog(title: Text('Delete "${nb.title}"?'), content: const Text('This cannot be undone.'), actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')), TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('Delete'))]));

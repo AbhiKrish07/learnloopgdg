@@ -526,6 +526,26 @@ class Coach {
     return t;
   }
 
+  /// Study helpers that turn the learner's own notes into something new. Plain text out; nothing here is cited.
+  static const studyKinds = {
+    'clean': ('Tidy my notes', 'Rewrite the notes as clean, well organised study notes with short headings and bullets. Keep every fact; add nothing the notes do not say.'),
+    'summary': ('Summarise', 'Summarise the notes in under 120 words, then list the 5 most important points as bullets.'),
+    'terms': ('Key terms', 'List the key terms from the notes, each with a one-line definition that only uses what the notes say. Format "- Term: definition".'),
+    'cheat': ('Cheat sheet', 'Make a one-page cheat sheet from the notes: formulas, rules and quick reminders only. Use short bullets under headings.'),
+    'plan': ('Study plan', 'Make a 5-day study plan from these notes. Each day: what to read, what to practise, and one self-test question. Keep it realistic and short.'),
+    'explain5': ('Explain simply', 'Explain the main idea of these notes as if to a 12 year old, in under 120 words, with one everyday example.'),
+  };
+
+  Future<String> study(String kind, String context) async {
+    final k = studyKinds[kind];
+    if (k == null) throw AiException('Unknown study tool.');
+    if (context.trim().length < 20) throw AiException('Write a few lines of notes first, then I can work from them.');
+    final d = await _lite.json('${k.$2} Use markdown. Schema: {"text":""}', '<notes>\n$context\n</notes>');
+    final t = (d['text'] as String? ?? '').trim();
+    if (t.isEmpty) throw AiException('Nothing came back. Try again.');
+    return t;
+  }
+
   Future<String> explain(String selection, String context) async {
     final d = await _lite.json('Explain the selected text simply to a student, in under 90 words, using only their notes for context. Schema: {"text":""}', 'Selected: $selection\n<notes>\n$context\n</notes>');
     final t = (d['text'] as String? ?? '').trim();

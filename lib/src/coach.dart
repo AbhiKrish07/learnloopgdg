@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'docview.dart';
 import 'gate.dart';
 import 'models.dart';
 import 'services.dart';
 import 'sim.dart';
 import 'store.dart';
+import 'buddy.dart';
 import 'theme.dart';
 
 class _Card {
@@ -40,12 +42,13 @@ class CoachPanelState extends State<CoachPanel> {
   /// Called by the notebook: run an action on the selected text.
   Future<void> run(String action, String text) async {
     if (!await aiReady(context, widget.store)) return;
-    setState(() { busy = true; chip = action == 'wonder' ? 'Wonder' : action == 'simulate' ? 'Visualize' : action == 'quiz' ? 'Recall' : chip; });
+    setState(() { busy = true; chip = action == 'wonder' ? 'Wonder' : action == 'simulate' ? 'Visualize' : action == 'quiz' ? 'Recall' : action == 'study' ? 'Study' : chip; });
     await guarded(context, () async {
       switch (action) {
         case 'explain': cards.insert(0, _Card('text', await _coach.explain(text, _context), 'Explained'));
         case 'wonder': cards.insert(0, _Card('questions', await _coach.wonder(text, _context), 'Wonder'));
         case 'simulate': cards.insert(0, _Card('sim', await _coach.simulate(text, _context), text));
+        case 'study': cards.insert(0, _Card('note', await _coach.study(text, _context), Coach.studyKinds[text]?.$1 ?? 'Notes'));
         case 'quiz': cards.insert(0, _Card('quiz', await _coach.quiz(text.length > 60 ? text : _context, n: 4)));
       }
     });
@@ -77,9 +80,9 @@ class CoachPanelState extends State<CoachPanel> {
   Widget build(BuildContext context) {
     final s = widget.store;
     final open = widget.page.flags.where((f) => f.status == 'open').toList();
-    final chips = [if (s.agents['Spotter']!) 'Spotter', if (s.agents['Wonder']!) 'Wonder', if (s.agents['Visualizer']!) 'Visualize', if (s.agents['Recall']!) 'Recall'];
+    final chips = [if (s.agents['Spotter']!) 'Spotter', if (s.agents['Wonder']!) 'Wonder', if (s.agents['Visualizer']!) 'Visualize', if (s.agents['Recall']!) 'Recall', 'Study'];
     if (!chips.contains(chip) && chips.isNotEmpty) chip = chips.first;
-    final shown = cards.where((c) => switch (chip) { 'Wonder' => c.kind == 'questions', 'Visualize' => c.kind == 'sim', 'Recall' => c.kind == 'quiz', _ => c.kind == 'text' || c.kind == 'answer' }).toList();
+    final shown = cards.where((c) => switch (chip) { 'Wonder' => c.kind == 'questions', 'Visualize' => c.kind == 'sim', 'Recall' => c.kind == 'quiz', 'Study' => c.kind == 'note', _ => c.kind == 'text' || c.kind == 'answer' }).toList();
     return Container(
       constraints: BoxConstraints(maxHeight: (MediaQuery.sizeOf(context).height * .62).clamp(320, 640).toDouble()),
       decoration: BoxDecoration(color: C.panel, borderRadius: BorderRadius.circular(18), border: Border.all(color: C.ink, width: 2.5), boxShadow: const [BoxShadow(color: C.ink, offset: Offset(6, 6))]),
@@ -87,7 +90,7 @@ class CoachPanelState extends State<CoachPanel> {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 14, 8, 8),
           child: Row(children: [
-            const _Face(40),
+            Buddy(size: 44, mood: busy ? Mood.thinking : (open.isNotEmpty ? Mood.alert : Mood.happy)),
             const SizedBox(width: 10),
             const Text('Coach', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
             const SizedBox(width: 10),
@@ -110,6 +113,11 @@ class CoachPanelState extends State<CoachPanel> {
             if (chip == 'Wonder') _intro(busy, 'Select text on the page, then tap Wonder, or:', 'Wonder about this page', () => run('wonder', widget.page.text.trim().isEmpty ? widget.nb.title : widget.page.text), shown.isEmpty),
             if (chip == 'Visualize') _intro(busy, 'Say what to visualise below, or:', 'Visualise this page', () => run('simulate', widget.page.text.trim().isEmpty ? widget.nb.title : widget.page.text.split('\n').first), shown.isEmpty),
             if (chip == 'Recall') _intro(busy, 'Quizzes you from your own pages.', 'Quiz me', () => run('quiz', _context), shown.isEmpty),
+            if (chip == 'Study') Padding(padding: const EdgeInsets.only(bottom: 12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('Turn your notes into something to study from. Each result can be added as a new page.', style: TextStyle(color: C.mute, height: 1.5)),
+              const SizedBox(height: 10),
+              Wrap(spacing: 8, runSpacing: 8, children: [for (final e in Coach.studyKinds.entries) NbBtn(e.value.$1, small: true, primary: false, onTap: busy ? null : () => run('study', e.key))]),
+            ])),
             for (final c in shown) Padding(padding: const EdgeInsets.only(bottom: 12), child: _render(c)),
             if (busy) const Padding(padding: EdgeInsets.all(8), child: Align(alignment: Alignment.centerLeft, child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.5, color: C.ink)))),
           ]),
@@ -150,6 +158,15 @@ class CoachPanelState extends State<CoachPanel> {
     switch (c.kind) {
       case 'text':
         return NbCard(shadow: false, padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Lb(c.title.length > 40 ? '${c.title.substring(0, 40)}…' : c.title), const SizedBox(height: 6), Text(c.data as String, style: const TextStyle(height: 1.5))]));
+      case 'note':
+        final t = c.data as String;
+        return NbCard(shadow: false, padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Lb(c.title), const SizedBox(height: 6), SelectableText(t, style: const TextStyle(fontSize: 14, height: 1.55)), const SizedBox(height: 10),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            NbBtn('Add as page', small: true, onTap: () { widget.nb.pages.add(NbPage(id: newId('pg'), text: '${c.title}\n\n$t')); widget.store.changed(); toast(context, 'Added as a new page'); }),
+            NbBtn('Copy', small: true, primary: false, onTap: () { Clipboard.setData(ClipboardData(text: t)); toast(context, 'Copied'); }),
+          ]),
+        ]));
       case 'answer':
         final m = c.data as Msg;
         return NbCard(shadow: false, padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Lb(c.title), const SizedBox(height: 6), Cited(m.text, m.refs, style: const TextStyle(fontSize: 14, height: 1.55))]));
@@ -185,7 +202,7 @@ class CoachOrb extends StatelessWidget {
         Semantics(button: true, label: count > 0 ? 'Open coach, $count to check' : 'Open coach', excludeSemantics: true, child: GestureDetector(
           onTap: onTap,
           child: Stack(clipBehavior: Clip.none, children: [
-            Container(width: 64, height: 64, decoration: BoxDecoration(color: C.accent, shape: BoxShape.circle, border: Border.all(color: C.ink, width: 2.5), boxShadow: const [BoxShadow(color: C.ink, offset: Offset(4, 4))]), child: const Icon(Icons.sentiment_satisfied_alt_rounded, size: 36, color: C.ink)),
+            Buddy(size: 76, mood: count > 0 ? Mood.alert : Mood.idle),
             if (count > 0) Positioned(top: -4, right: -4, child: Container(width: 24, height: 24, alignment: Alignment.center, decoration: BoxDecoration(color: C.warn, shape: BoxShape.circle, border: Border.all(color: C.ink, width: 2)), child: Text('$count', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)))),
           ]),
         )),

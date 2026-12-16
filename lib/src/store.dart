@@ -12,6 +12,9 @@ const conceptPath = ['Functions', 'Derivatives', 'Composition', 'Chain rule', 'C
 const levelNames = ['NEXT', 'EXPOSED', 'FAMILIAR', 'UNDERSTOOD', 'APPLIED'];
 
 class Store extends ChangeNotifier {
+  /// Folder names. A notebook belongs to one folder by name; empty folders are kept here.
+  List<String> folders = [];
+
   Store(this._p, this._db, this.userId, {this.cloud = false}) {
     cfg = AiConfig(key: _p.getString('key')); // a key typed in Settings wins; otherwise GROQ_API_KEY from the build
     nudge = _p.getInt('nudge') ?? 1;
@@ -26,6 +29,7 @@ class Store extends ChangeNotifier {
 
   void _apply(Map d) {
     notebooks = [for (final n in (d['notebooks'] as List? ?? [])) Notebook.fromJson(n)];
+    folders = [for (final f in (d['folders'] as List? ?? [])) '$f'];
     evidence = [for (final e in (d['evidence'] as List? ?? [])) Evidence.fromJson(e)];
     course = [for (final c in (d['course'] as List? ?? [])) CourseItem.fromJson(c)];
     courseGoal = d['goal'] ?? '';
@@ -160,6 +164,7 @@ class Store extends ChangeNotifier {
 
   Map<String, dynamic> _snapshot() => {
         'notebooks': notebooks.map((n) => n.toJson()).toList(),
+        'folders': folders,
         'evidence': evidence.take(500).map((e) => e.toJson()).toList(),
         'course': course.map((c) => c.toJson()).toList(),
         'goal': courseGoal,
