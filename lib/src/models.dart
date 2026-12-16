@@ -30,12 +30,24 @@ class Paper {
         vecs: j['vecs'] == null ? null : [for (final v in (j['vecs'] as List)) List<int>.from(v)]);
 }
 
+/// A picture placed on a page. Kept small: images over about 1.2 MB are refused so notebooks stay quick to save and sync.
+class PageImage {
+  PageImage({required this.id, required this.b64, required this.x, required this.y, required this.w, required this.h});
+  final String id, b64;
+  double x, y, w, h;
+  PageImage copy() => PageImage(id: newId('im'), b64: b64, x: x, y: y, w: w, h: h);
+  Map<String, dynamic> toJson() => {'id': id, 'b': b64, 'x': x, 'y': y, 'w': w, 'h': h};
+  factory PageImage.fromJson(Map j) => PageImage(id: j['id'], b64: j['b'], x: (j['x'] as num).toDouble(), y: (j['y'] as num).toDouble(), w: (j['w'] as num).toDouble(), h: (j['h'] as num).toDouble());
+}
+
 class Stroke {
   Stroke(this.tool, this.color, this.width, this.pts);
   final String tool; // pen | marker
   final int color;
   final double width;
   final List<double> pts; // x0,y0,x1,y1…
+  Stroke copy() => Stroke(tool, color, width, List.of(pts));
+  Stroke recoloured(int c) => Stroke(tool, c, width, List.of(pts));
   Map<String, dynamic> toJson() => {'t': tool, 'c': color, 'w': width, 'p': pts.map((e) => (e * 10).round() / 10).toList()};
   factory Stroke.fromJson(Map j) => Stroke(j['t'], j['c'], (j['w'] as num).toDouble(), [for (final e in j['p']) (e as num).toDouble()]);
 }
@@ -81,11 +93,14 @@ class Node {
 }
 
 class NbPage {
-  NbPage({required this.id, this.template = 'grid', this.text = '', List<Stroke>? strokes, List<Flag>? flags, List<Sim>? sims, List<Node>? nodes, List<List<String>>? edges, this.checkedHash = 0})
-      : strokes = strokes ?? [], flags = flags ?? [], sims = sims ?? [], nodes = nodes ?? [], edges = edges ?? [];
+  NbPage({required this.id, this.template = 'grid', this.text = '', List<Stroke>? strokes, List<Flag>? flags, List<Sim>? sims, List<Node>? nodes, List<List<String>>? edges, this.checkedHash = 0, this.paper = 'white', this.ocr = '', List<PageImage>? images})
+      : images = images ?? [], strokes = strokes ?? [], flags = flags ?? [], sims = sims ?? [], nodes = nodes ?? [], edges = edges ?? [];
   final String id;
   String template; // blank grid ruled dot cornell typed canvas problems
   String text;
+  String paper; // white cream gray
+  String ocr; // handwriting turned into text by the AI, kept so it can be searched
+  final List<PageImage> images;
   final List<Stroke> strokes;
   final List<Flag> flags;
   final List<Sim> sims;
@@ -97,9 +112,9 @@ class NbPage {
   bool get isCanvas => template == 'canvas';
   bool get isTyped => template == 'typed';
   Map<String, dynamic> toJson() => {'id': id, 'tpl': template, 'text': text, 'strokes': strokes.map((s) => s.toJson()).toList(), 'flags': flags.map((f) => f.toJson()).toList(),
-        'sims': sims.map((s) => s.toJson()).toList(), 'nodes': nodes.map((n) => n.toJson()).toList(), 'edges': edges, 'ch': checkedHash};
+        'sims': sims.map((s) => s.toJson()).toList(), 'nodes': nodes.map((n) => n.toJson()).toList(), 'edges': edges, 'ch': checkedHash, 'pp': paper, 'ocr': ocr, 'imgs': images.map((i) => i.toJson()).toList()};
   factory NbPage.fromJson(Map j) => NbPage(id: j['id'], template: j['tpl'] ?? 'grid', text: j['text'] ?? '', strokes: _list(j['strokes'], Stroke.fromJson), flags: _list(j['flags'], Flag.fromJson),
-        sims: _list(j['sims'], Sim.fromJson), nodes: _list(j['nodes'], Node.fromJson), edges: [for (final e in (j['edges'] as List? ?? [])) List<String>.from(e)], checkedHash: j['ch'] ?? 0);
+        sims: _list(j['sims'], Sim.fromJson), nodes: _list(j['nodes'], Node.fromJson), edges: [for (final e in (j['edges'] as List? ?? [])) List<String>.from(e)], checkedHash: j['ch'] ?? 0, paper: j['pp'] ?? 'white', ocr: j['ocr'] ?? '', images: _list(j['imgs'], PageImage.fromJson));
 }
 
 class Artifact {

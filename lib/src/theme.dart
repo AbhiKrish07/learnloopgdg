@@ -50,9 +50,9 @@ ThemeData buildTheme() {
 const _hard = BorderSide(color: C.ink, width: 2.5);
 
 class NbCard extends StatelessWidget {
-  const NbCard({super.key, required this.child, this.onTap, this.padding = const EdgeInsets.all(22), this.color = C.panel, this.border = C.ink, this.shadow = true});
+  const NbCard({super.key, required this.child, this.onTap, this.onLongPress, this.padding = const EdgeInsets.all(22), this.color = C.panel, this.border = C.ink, this.shadow = true});
   final Widget child;
-  final VoidCallback? onTap;
+  final VoidCallback? onTap, onLongPress;
   final EdgeInsets padding;
   final Color color, border;
   final bool shadow;
@@ -68,7 +68,7 @@ class NbCard extends StatelessWidget {
           color: Colors.transparent,
           borderRadius: BorderRadius.circular(13),
           clipBehavior: Clip.antiAlias,
-          child: InkWell(onTap: onTap, child: Padding(padding: padding, child: child)),
+          child: InkWell(onTap: onTap, onLongPress: onLongPress, child: Padding(padding: padding, child: child)),
         ),
       );
 }

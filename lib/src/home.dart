@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'auth.dart';
 import 'coach.dart';
 import 'gate.dart';
+import 'models.dart';
 import 'notebook.dart';
 import 'path.dart';
 import 'services.dart';
@@ -75,9 +76,37 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
-class Library extends StatelessWidget {
+class Library extends StatefulWidget {
   const Library(this.s, {super.key});
   final Store s;
+  @override
+  State<Library> createState() => _LibraryState();
+}
+
+class _LibraryState extends State<Library> {
+  Store get s => widget.s;
+  final find = TextEditingController();
+
+  @override
+  void dispose() { find.dispose(); super.dispose(); }
+
+  /// Notebooks matching the search: title, subject, typed text and handwriting converted to text.
+  List<Notebook> get shown {
+    final q = find.text.trim().toLowerCase();
+    final all = [...s.notebooks]..sort((a, b) => a.favorite == b.favorite ? 0 : (a.favorite ? -1 : 1));
+    if (q.isEmpty) return all;
+    return all.where((n) => '${n.title} ${n.subject} ${n.concept} ${n.pages.map((p) => '${p.text} ${p.ocr} ${p.nodes.map((x) => '${x.title} ${x.body}').join(' ')}').join(' ')}'.toLowerCase().contains(q)).toList();
+  }
+
+  Future<void> _rename(Notebook nb) async {
+    final t = TextEditingController(text: nb.title);
+    final ok = await showDialog<bool>(context: context, builder: (c) => AlertDialog(
+      title: Text('Rename notebook', style: serif(24)),
+      content: SizedBox(width: 380, child: NbField(controller: t, autofocus: true, hint: 'Title')),
+      actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')), NbBtn('Save', small: true, onTap: () => Navigator.pop(c, true))],
+    ));
+    if (ok == true && t.text.trim().isNotEmpty) { nb.title = t.text.trim(); s.changed(); }
+  }
 
   Future<void> _new(BuildContext context) async {
     final t = TextEditingController(), sub = TextEditingController();
@@ -97,20 +126,23 @@ class Library extends StatelessWidget {
         padding: const EdgeInsets.all(24),
         child: Centered(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [Expanded(child: Text('Library', style: h1(38))), NbBtn('New notebook', icon: Icons.add_rounded, onTap: () => _new(context))]),
-          const SizedBox(height: 20),
+          const SizedBox(height: 14),
+          if (s.notebooks.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 16), child: NbField(controller: find, hint: 'Search all notebooks', onChanged: (_) => setState(() {}), suffix: find.text.isEmpty ? const Icon(Icons.search_rounded) : IconButton(icon: const Icon(Icons.close_rounded), onPressed: () { find.clear(); setState(() {}); }))),
+          if (s.notebooks.isNotEmpty && shown.isEmpty) const Padding(padding: EdgeInsets.only(top: 8), child: Text('No notebook matches that search.', style: TextStyle(color: C.mute))),
           if (s.notebooks.isEmpty)
             NbCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('Start your first notebook', style: serif(28)), const SizedBox(height: 8), const Text('Write or draw like paper. The Coach watches quietly and flags slips, and the Studio turns your sources into study material.', style: TextStyle(color: C.mute, height: 1.5)), const SizedBox(height: 16), Wrap(spacing: 12, runSpacing: 10, children: [NbBtn('New notebook', onTap: () => _new(context)), NbBtn('Try the demo notebook', primary: false, onTap: () { final nb = s.loadDemo(); Navigator.push(context, MaterialPageRoute(builder: (_) => NotebookScreen(s, nb))); })])]))
           else
             Wrap(spacing: 22, runSpacing: 22, children: [
-              for (final nb in s.notebooks)
+              for (final nb in shown)
                 SizedBox(width: 250, height: 190, child: Stack(children: [
-                  NbCard(color: C.covers[nb.color % 5], onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => NotebookScreen(s, nb))), child: SizedBox(width: double.infinity, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  NbCard(color: C.covers[nb.color % 5], onLongPress: () => _rename(nb), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => NotebookScreen(s, nb))), child: SizedBox(width: double.infinity, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     if (nb.subject.isNotEmpty) Lb(nb.subject, color: C.ink),
                     const SizedBox(height: 6),
                     Text(nb.title, maxLines: 3, overflow: TextOverflow.ellipsis, style: serif(24, h: 1.15)),
                     const Spacer(),
                     Text('${nb.pages.length} page${nb.pages.length == 1 ? '' : 's'} · ${nb.sources.length} source${nb.sources.length == 1 ? '' : 's'}', style: const TextStyle(fontSize: 13)),
                   ]))),
+                  Positioned(right: 40, top: 4, child: IconButton(tooltip: nb.favorite ? 'Remove from favourites' : 'Add to favourites', icon: Icon(nb.favorite ? Icons.star_rounded : Icons.star_border_rounded, size: 22), onPressed: () { nb.favorite = !nb.favorite; s.changed(); })),
                   Positioned(right: 4, top: 4, child: IconButton(tooltip: 'Delete', icon: const Icon(Icons.delete_outline_rounded, size: 20), onPressed: () async {
                     final y = await showDialog<bool>(context: context, builder: (c) => AlertDialog(title: Text('Delete "${nb.title}"?'), content: const Text('This cannot be undone.'), actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')), TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('Delete'))]));
                     if (y == true) s.remove(nb);

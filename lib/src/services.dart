@@ -574,6 +574,17 @@ class Coach {
   }
 
   /// Finds the step where the student's working breaks.
+  /// Reads handwriting from an image of the page and returns it as plain text. Nothing is corrected or added.
+  Future<String> transcribe(String imagePng) async {
+    final d = await ai.json(
+      'Transcribe the handwriting in the image exactly as written, line by line. Write maths in plain text such as x^2, sqrt(x), a/b. '
+      'Do not correct mistakes, solve anything or add commentary. If nothing is readable, return an empty string. Schema: {"text":""}',
+      'The image is one handwritten notebook page.',
+      imagePng: imagePng,
+    );
+    return (d['text'] as String? ?? '').trim();
+  }
+
   Future<Map<String, dynamic>> diagnose(String steps, String concept, {String? imagePng}) async {
     final lines = steps.split('\n').where((l) => l.trim().isNotEmpty).toList();
     final d = await ai.json(

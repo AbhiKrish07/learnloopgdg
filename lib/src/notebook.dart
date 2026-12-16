@@ -1,4 +1,8 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:math' as math;
+import 'dart:ui' as ui;
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'canvas_page.dart';
@@ -6,6 +10,7 @@ import 'coach.dart';
 import 'gate.dart';
 import 'models.dart';
 import 'page_sheet.dart';
+import 'pdf_export.dart';
 import 'services.dart';
 import 'sim.dart';
 import 'store.dart';
@@ -13,7 +18,8 @@ import 'studio.dart';
 import 'theme.dart';
 
 const templates = {'grid': 'Grid', 'ruled': 'Ruled', 'dot': 'Dot', 'blank': 'Blank', 'cornell': 'Cornell', 'typed': 'Typed', 'problems': 'Problems', 'canvas': 'Canvas'};
-const penColors = [0xFF0B0B0B, 0xFF1D4ED8, 0xFFB23A24, 0xFF3E8E62, 0xFF7C3AED];
+const _paperTemplates = {'grid': 'Grid', 'ruled': 'Ruled', 'dot': 'Dot', 'blank': 'Blank', 'cornell': 'Cornell', 'problems': 'Problems'};
+const _paperNames = {'white': 'White', 'cream': 'Cream', 'gray': 'Gray'};
 
 class NotebookScreen extends StatefulWidget {
   const NotebookScreen(this.store, this.nb, {super.key});
@@ -27,7 +33,9 @@ class _NotebookScreenState extends State<NotebookScreen> {
   Store get s => widget.store;
   Notebook get nb => widget.nb;
   int pageIx = 0, tab = 0;
-  String tool = 'pen', selection = '', bubble = '', status = 'Idle';
+  String tool = 'pen', penType = 'pen', eraserMode = 'stroke', shape = 'line', selection = '', bubble = '', status = 'Idle';
+  bool snap = true, lock = false;
+  double zoom = 1;
   int color = penColors[0];
   double width = 3;
   bool coachOpen = false, checking = false;
@@ -250,18 +258,33 @@ class _NotebookScreenState extends State<NotebookScreen> {
       Expanded(
         child: p.isCanvas
             ? CanvasPage(key: ValueKey(p.id), page: p, nb: nb, store: s, onEdit: _edited)
-            : SingleChildScrollView(
-                padding: EdgeInsets.fromLTRB(wide ? 40 : 12, 8, wide ? 40 : 12, 120),
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 820),
-                    child: Column(children: [
-                      PageSheet(key: sheet, page: p, tool: tool, color: color, width: width, palm: s.palm, onEdit: _edited, onFlag: _flag, onSelect: (t) { if (t != selection) setState(() => selection = t); }),
-                      for (final sim in p.sims) Padding(padding: const EdgeInsets.only(top: 18), child: SimCard(sim, badge: 'Pinned', onChanged: s.changed)),
-                    ]),
+            : LayoutBuilder(builder: (ctx, box) {
+                final pad = wide ? 40.0 : 12.0;
+                final base = math.min(820.0, box.maxWidth - pad * 2);
+                final pw = base * zoom;
+                final noScroll = lock ? const NeverScrollableScrollPhysics() : null;
+                final vertical = SingleChildScrollView(
+                  physics: noScroll,
+                  padding: EdgeInsets.fromLTRB(pad, 8, pad, 120),
+                  child: Center(
+                    child: SizedBox(
+                      width: pw,
+                      child: Column(children: [
+                        PageSheet(
+                          key: sheet, page: p, tool: tool, penType: penType, eraserMode: eraserMode, shape: shape, snap: snap, zoom: zoom,
+                          color: color, width: width, palm: s.palm, onEdit: _edited, onFlag: _flag,
+                          onSelect: (t) { if (t != selection) setState(() => selection = t); },
+                          onZoom: (z) => setState(() => zoom = z),
+                          onDrawing: (d) { if (d != lock) setState(() => lock = d); },
+                        ),
+                        for (final sim in p.sims) Padding(padding: const EdgeInsets.only(top: 18), child: SimCard(sim, badge: 'Pinned', onChanged: s.changed)),
+                      ]),
+                    ),
                   ),
-                ),
-              ),
+                );
+                if (pw + pad * 2 <= box.maxWidth) return vertical;
+                return SingleChildScrollView(scrollDirection: Axis.horizontal, physics: noScroll, child: SizedBox(width: pw + pad * 2, height: box.maxHeight, child: vertical));
+              }),
       ),
     ]);
   }
@@ -280,58 +303,318 @@ class _NotebookScreenState extends State<NotebookScreen> {
         ])),
       );
 
-  void _moreTools() => showModalBottomSheet(
+  // ───────────────────────── tools ─────────────────────────
+
+  static const _toolIcons = {
+    'pen': (Icons.edit_rounded, 'Pen'),
+    'marker': (Icons.brush_rounded, 'Highlighter'),
+    'eraser': (Icons.cleaning_services_rounded, 'Eraser'),
+    'lasso': (Icons.highlight_alt_rounded, 'Select'),
+    'shape': (Icons.category_outlined, 'Shapes'),
+    'text': (Icons.text_fields_rounded, 'Type'),
+    'hand': (Icons.pan_tool_alt_outlined, 'Move page'),
+    'laser': (Icons.adjust_rounded, 'Laser pointer'),
+  };
+
+  void _pickTool(String id) {
+    if (tool == id && const {'pen', 'marker', 'eraser', 'lasso', 'shape'}.contains(id)) { _toolOptions(id); return; }
+    setState(() => tool = id);
+  }
+
+  Widget _swatches(void Function(void Function()) set) => Wrap(spacing: 10, runSpacing: 10, children: [
+        for (final c in penColors)
+          GestureDetector(
+            onTap: () { setState(() => color = c); set(() {}); },
+            child: Container(width: 34, height: 34, decoration: BoxDecoration(color: Color(c), shape: BoxShape.circle, border: Border.all(color: C.ink, width: color == c ? 4 : 2))),
+          ),
+      ]);
+
+  void _toolOptions(String id) => showModalBottomSheet(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: C.panel,
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20)), side: BorderSide(color: C.ink, width: 2.5)),
+        builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
+          Widget chips<T>(Map<T, String> m, T cur, void Function(T) pick) => Wrap(spacing: 10, runSpacing: 10, children: [for (final e in m.entries) NbChip(e.value, on: cur == e.key, onTap: () { pick(e.key); set(() {}); })]);
+          final colourAndWidth = [
+            const SizedBox(height: 16), const Lb('Colour'), const SizedBox(height: 10), _swatches(set),
+            const SizedBox(height: 16), const Lb('Thickness'),
+            Slider(value: width, min: 1.5, max: 10, onChanged: (v) { setState(() => width = v); set(() {}); }, activeColor: C.ink),
+          ];
+          return SafeArea(child: SingleChildScrollView(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(_toolIcons[id]!.$2, style: serif(26)),
+            const SizedBox(height: 12),
+            if (id == 'pen') ...[
+              const Lb('Pen'), const SizedBox(height: 8),
+              chips(penTypes, penType, (v) => setState(() => penType = v)),
+              ...colourAndWidth,
+              const SizedBox(height: 8),
+              SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Hold to make a clean shape'), subtitle: const Text('Pause at the end of a stroke to straighten a line or tidy a circle or rectangle.'), value: snap, onChanged: (v) { setState(() => snap = v); set(() {}); }),
+            ],
+            if (id == 'marker') ...colourAndWidth,
+            if (id == 'shape') ...[
+              const Lb('Shape'), const SizedBox(height: 8),
+              chips(shapeTypes, shape, (v) => setState(() => shape = v)),
+              ...colourAndWidth,
+            ],
+            if (id == 'eraser') ...[
+              const Lb('Eraser'), const SizedBox(height: 8),
+              chips(const {'stroke': 'Whole stroke', 'pixel': 'Part of a stroke'}, eraserMode, (v) => setState(() => eraserMode = v)),
+              const SizedBox(height: 16),
+              NbBtn('Clear this page\'s ink', primary: false, small: true, onTap: () { Navigator.pop(ctx); _clearInk(); }),
+            ],
+            if (id == 'lasso') ...[
+              const Text('Draw a loop around ink or pictures to select them. Then drag to move, pull the corner dot to resize, or use the bar to copy, cut, duplicate, recolour or delete.', style: TextStyle(height: 1.5)),
+              const SizedBox(height: 14),
+              NbBtn('Paste', small: true, primary: false, onTap: sheet.currentState?.canPaste == true ? () { Navigator.pop(ctx); sheet.currentState!.paste(); } : null),
+            ],
+          ])));
+        }),
+      );
+
+  void _clearInk() {
+    final st = sheet.currentState;
+    if (st == null || page.strokes.isEmpty) return;
+    st.selectAllForDelete();
+  }
+
+  void _zoomBy(double f) => setState(() => zoom = (zoom * f).clamp(.6, 3.0).toDouble());
+
+  Widget _toolbar(bool narrow) {
+    final st = sheet.currentState;
+    Widget t(String id) {
+      final (icon, tip) = _toolIcons[id]!;
+      return Padding(
+        padding: const EdgeInsets.only(right: 6),
+        child: Tooltip(message: tool == id ? '$tip (tap again for options)' : tip, child: Semantics(
+          button: true, selected: tool == id, label: tip,
+          child: GestureDetector(
+            onTap: () => _pickTool(id),
+            child: Container(width: 44, height: 44, decoration: BoxDecoration(color: tool == id ? C.accent : C.panel, borderRadius: BorderRadius.circular(12), border: Border.all(color: C.ink, width: 2)), child: Icon(icon, size: 22, color: C.ink)),
+          ),
+        )),
+      );
+    }
+
+    Widget ic(IconData i, String tip, VoidCallback? f) => IconButton(tooltip: tip, onPressed: f, icon: Icon(i), visualDensity: VisualDensity.compact);
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: EdgeInsets.fromLTRB(narrow ? 10 : 16, 8, 12, 2),
+      child: Row(children: [
+        for (final id in _toolIcons.keys) t(id),
+        Container(width: 2, height: 28, margin: const EdgeInsets.symmetric(horizontal: 6), color: C.ink.withValues(alpha: .2)),
+        // Quick colour dots for the drawing tools.
+        if (const {'pen', 'marker', 'shape'}.contains(tool))
+          for (final c in penColors.take(5)) GestureDetector(onTap: () => setState(() => color = c), child: Container(width: 26, height: 26, margin: const EdgeInsets.only(right: 7), decoration: BoxDecoration(color: Color(c), shape: BoxShape.circle, border: Border.all(color: C.ink, width: color == c ? 4 : 2)))),
+        ic(Icons.undo_rounded, 'Undo', st?.canUndo == true ? () { st!.undo(); setState(() {}); } : null),
+        ic(Icons.redo_rounded, 'Redo', st?.canRedo == true ? () { st!.redo(); setState(() {}); } : null),
+        ic(Icons.remove_rounded, 'Zoom out', () => _zoomBy(1 / 1.2)),
+        GestureDetector(onTap: () => setState(() => zoom = 1), child: SizedBox(width: 44, child: Text('${(zoom * 100).round()}%', textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)))),
+        ic(Icons.add_rounded, 'Zoom in', () => _zoomBy(1.2)),
+        ic(Icons.add_photo_alternate_outlined, 'Add picture', _addPicture),
+        ic(Icons.view_carousel_outlined, 'Pages', _pagesSheet),
+        ic(Icons.search_rounded, 'Search this notebook', _searchSheet),
+        const SizedBox(width: 6),
+        NbBtn(checking ? 'Checking' : 'Check page', small: true, primary: false, busy: checking, onTap: () => _spot(manual: true)),
+        const SizedBox(width: 4),
+        PopupMenuButton<String>(
+          tooltip: 'More',
+          icon: const Icon(Icons.more_horiz_rounded),
+          onSelected: (v) {
+            switch (v) {
+              case 'ocr': _transcribe();
+              case 'pdf': _exportPdf();
+              case 'md': _export();
+              case 'paper': _paperSheet();
+            }
+          },
+          itemBuilder: (_) => const [
+            PopupMenuItem(value: 'paper', child: Text('Paper and template')),
+            PopupMenuItem(value: 'ocr', child: Text('Handwriting to text')),
+            PopupMenuItem(value: 'pdf', child: Text('Export as PDF')),
+            PopupMenuItem(value: 'md', child: Text('Copy as Markdown')),
+          ],
+        ),
+      ]),
+    );
+  }
+
+  // ───────────────────────── pictures, paper, pages ─────────────────────────
+
+  Future<void> _addPicture() async {
+    final f = await FilePicker.platform.pickFiles(type: FileType.image, withData: true);
+    final file = f?.files.single;
+    if (file == null || file.bytes == null) return;
+    if (file.bytes!.length > 1200 * 1024) { if (mounted) toast(context, 'Pictures can be up to 1.2 MB so notebooks stay fast. Try a smaller or compressed one.', error: true); return; }
+    try {
+      final codec = await ui.instantiateImageCodec(file.bytes!);
+      final fr = await codec.getNextFrame();
+      final w = fr.image.width.toDouble(), h = fr.image.height.toDouble();
+      final k = math.min(400 / w, 400 / h).clamp(0.05, 1.0);
+      if (page.isCanvas) { if (mounted) toast(context, 'Pictures go on writing pages, not canvas pages.'); return; }
+      final im = PageImage(id: newId('im'), b64: base64Encode(file.bytes!), x: 120, y: 160, w: w * k, h: h * k);
+      setState(() => tool = 'lasso');
+      await Future.delayed(const Duration(milliseconds: 50));
+      sheet.currentState?.addImage(im);
+    } catch (_) {
+      if (mounted) toast(context, 'Could not read that picture.', error: true);
+    }
+  }
+
+  void _paperSheet() => showModalBottomSheet(
         context: context,
         backgroundColor: C.panel,
         shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20)), side: BorderSide(color: C.ink, width: 2.5)),
         builder: (ctx) => StatefulBuilder(builder: (ctx, set) => Padding(
           padding: const EdgeInsets.all(24),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Lb('Ink colour'),
-            const SizedBox(height: 10),
-            Row(children: [for (final c in penColors) GestureDetector(onTap: () { setState(() => color = c); set(() {}); }, child: Container(width: 36, height: 36, margin: const EdgeInsets.only(right: 12), decoration: BoxDecoration(color: Color(c), shape: BoxShape.circle, border: Border.all(color: C.ink, width: color == c ? 4 : 2))))]),
-            const SizedBox(height: 16),
-            const Lb('Line width'),
-            Slider(value: width, min: 1.5, max: 8, onChanged: (v) { setState(() => width = v); set(() {}); }, activeColor: C.ink),
-            const SizedBox(height: 8),
-            Wrap(spacing: 10, runSpacing: 10, children: [
-              NbBtn('Redo', primary: false, small: true, icon: Icons.redo_rounded, onTap: sheet.currentState?.canRedo == true ? () { sheet.currentState!.redo(); Navigator.pop(ctx); setState(() {}); } : null),
-              NbBtn('Check this page now', small: true, onTap: () { Navigator.pop(ctx); _spot(manual: true); }),
-            ]),
+            Text('Paper', style: serif(26)),
+            const SizedBox(height: 14),
+            const Lb('Colour'), const SizedBox(height: 8),
+            Wrap(spacing: 10, children: [for (final e in _paperNames.entries) NbChip(e.value, on: page.paper == e.key, onTap: () { page.paper = e.key; s.changed(); set(() {}); setState(() {}); })]),
+            if (!page.isTyped && !page.isCanvas) ...[
+              const SizedBox(height: 16), const Lb('Template'), const SizedBox(height: 8),
+              Wrap(spacing: 10, runSpacing: 10, children: [for (final e in _paperTemplates.entries) NbChip(e.value, on: page.template == e.key, onTap: () { page.template = e.key; s.changed(); set(() {}); setState(() {}); })]),
+            ],
           ]),
         )),
       );
 
-  Widget _toolbar(bool narrow) {
-    Widget t(String id, IconData i, String tip) => Padding(
-          padding: const EdgeInsets.only(right: 6),
-          child: Tooltip(message: tip, child: GestureDetector(
-            onTap: () => setState(() => tool = id),
-            child: Container(width: 44, height: 44, decoration: BoxDecoration(color: tool == id ? C.accent : C.panel, borderRadius: BorderRadius.circular(12), border: Border.all(color: C.ink, width: 2)), child: Icon(i, size: 22, color: C.ink)),
-          )),
-        );
-    final st = sheet.currentState;
-    final tools = [t('pen', Icons.edit_rounded, 'Pen'), t('marker', Icons.brush_rounded, 'Highlighter'), t('eraser', Icons.cleaning_services_rounded, 'Eraser'), t('text', Icons.text_fields_rounded, 'Type')];
-    final undo = IconButton(tooltip: 'Undo', onPressed: st?.canUndo == true ? () { st!.undo(); setState(() {}); } : null, icon: const Icon(Icons.undo_rounded));
-    if (narrow) {
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(12, 8, 8, 2),
-        child: Row(children: [...tools, undo, IconButton(tooltip: 'More tools', onPressed: _moreTools, icon: const Icon(Icons.tune_rounded))]),
+  NbPage _copyPage(NbPage p) {
+    final j = jsonDecode(jsonEncode(p.toJson())) as Map;
+    j['id'] = newId('pg');
+    return NbPage.fromJson(j)..flags.clear();
+  }
+
+  void _pagesSheet() => showModalBottomSheet(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: C.panel,
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20)), side: BorderSide(color: C.ink, width: 2.5)),
+        builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
+          void edit(VoidCallback f) { f(); nb.updated = DateTime.now(); s.changed(); set(() {}); setState(() { pageIx = pageIx.clamp(0, nb.pages.length - 1); }); }
+          return SafeArea(child: ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * .8),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Padding(padding: const EdgeInsets.fromLTRB(24, 22, 24, 6), child: Row(children: [
+                Expanded(child: Text('Pages', style: serif(26))),
+                NbBtn('Add page', small: true, onTap: () { Navigator.pop(ctx); _picker(); }),
+              ])),
+              Flexible(child: ReorderableListView.builder(
+                shrinkWrap: true,
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                buildDefaultDragHandles: false,
+                itemCount: nb.pages.length,
+                onReorderItem: (o, n) => edit(() {
+                  final cur = page;
+                  nb.pages.insert(n, nb.pages.removeAt(o));
+                  pageIx = nb.pages.indexOf(cur);
+                }),
+                itemBuilder: (_, i) {
+                  final p = nb.pages[i];
+                  final label = p.text.trim().isEmpty ? (p.strokes.isEmpty ? 'Empty' : 'Handwriting') : p.text.trim().split('\n').first;
+                  return Container(
+                    key: ValueKey(p.id),
+                    margin: const EdgeInsets.only(bottom: 10),
+                    decoration: BoxDecoration(color: i == pageIx ? C.accent.withValues(alpha: .25) : C.bg, borderRadius: BorderRadius.circular(12), border: Border.all(color: C.ink, width: 2)),
+                    child: ListTile(
+                      onTap: () { setState(() => pageIx = i); Navigator.pop(ctx); },
+                      leading: SizedBox(width: 52, child: PageThumb(p)),
+                      title: Text('Page ${i + 1}', style: const TextStyle(fontWeight: FontWeight.w800)),
+                      subtitle: Text('${templates[p.template] ?? p.template} · $label', maxLines: 1, overflow: TextOverflow.ellipsis),
+                      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                        PopupMenuButton<String>(
+                          tooltip: 'Page actions',
+                          onSelected: (v) {
+                            switch (v) {
+                              case 'dup': edit(() { nb.pages.insert(i + 1, _copyPage(p)); });
+                              case 'clear': edit(() { p.strokes.clear(); p.images.clear(); p.text = ''; p.flags.clear(); });
+                              case 'del': edit(() { if (nb.pages.length > 1) nb.pages.removeAt(i); });
+                            }
+                          },
+                          itemBuilder: (_) => [
+                            const PopupMenuItem(value: 'dup', child: Text('Duplicate')),
+                            const PopupMenuItem(value: 'clear', child: Text('Clear page')),
+                            if (nb.pages.length > 1) const PopupMenuItem(value: 'del', child: Text('Delete page')),
+                          ],
+                        ),
+                        ReorderableDragStartListener(index: i, child: const Padding(padding: EdgeInsets.all(8), child: Icon(Icons.drag_handle_rounded))),
+                      ]),
+                    ),
+                  );
+                },
+              )),
+            ]),
+          ));
+        }),
       );
-    }
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
-      child: Row(children: [
-        ...tools,
-        const SizedBox(width: 8),
-        for (final c in penColors)
-          GestureDetector(onTap: () => setState(() => color = c), child: Container(width: 28, height: 28, margin: const EdgeInsets.only(right: 8), decoration: BoxDecoration(color: Color(c), shape: BoxShape.circle, border: Border.all(color: C.ink, width: color == c ? 4 : 2)))),
-        SizedBox(width: 110, child: Slider(value: width, min: 1.5, max: 8, onChanged: (v) => setState(() => width = v), activeColor: C.ink)),
-        undo,
-        IconButton(tooltip: 'Redo', onPressed: st?.canRedo == true ? () { st!.redo(); setState(() {}); } : null, icon: const Icon(Icons.redo_rounded)),
-        NbBtn(checking ? 'Checking' : 'Check page', small: true, primary: false, busy: checking, onTap: () => _spot(manual: true)),
-      ]),
+
+  void _searchSheet() {
+    final q = TextEditingController();
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: C.panel,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20)), side: BorderSide(color: C.ink, width: 2.5)),
+      builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
+        final term = q.text.trim().toLowerCase();
+        final hits = <(int, String)>[];
+        if (term.isNotEmpty) {
+          for (var i = 0; i < nb.pages.length; i++) {
+            final src = '${nb.pages[i].text}\n${nb.pages[i].ocr}\n${nb.pages[i].nodes.map((n) => '${n.title} ${n.body}').join('\n')}';
+            final at = src.toLowerCase().indexOf(term);
+            if (at >= 0) hits.add((i, src.substring(math.max(0, at - 30), math.min(src.length, at + term.length + 50)).replaceAll('\n', ' ')));
+          }
+        }
+        return Padding(
+          padding: EdgeInsets.fromLTRB(24, 22, 24, MediaQuery.viewInsetsOf(ctx).bottom + 24),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Search this notebook', style: serif(26)),
+            const SizedBox(height: 12),
+            NbField(controller: q, hint: 'Typed text and converted handwriting', onChanged: (_) => set(() {})),
+            const SizedBox(height: 12),
+            if (term.isEmpty) const Text('Handwriting is searchable after you run "Handwriting to text" on that page.', style: TextStyle(color: C.mute, height: 1.4)),
+            if (term.isNotEmpty && hits.isEmpty) const Text('No matches.', style: TextStyle(color: C.mute)),
+            for (final h in hits) ListTile(contentPadding: EdgeInsets.zero, title: Text('Page ${h.$1 + 1}', style: const TextStyle(fontWeight: FontWeight.w800)), subtitle: Text('…${h.$2}…', maxLines: 2), onTap: () { setState(() => pageIx = h.$1); Navigator.pop(ctx); }),
+          ]),
+        );
+      }),
     );
+  }
+
+  // ───────────────────────── handwriting to text, PDF ─────────────────────────
+
+  Future<void> _transcribe() async {
+    final p = page;
+    if (p.strokes.isEmpty) { toast(context, 'There is no handwriting on this page.'); return; }
+    if (!await aiReady(context, s)) return;
+    if (!mounted) return;
+    toast(context, 'Reading your handwriting…');
+    final text = await guarded(context, () async => Coach(Ai(s.cfg)).transcribe(await renderInk(p.strokes)));
+    if (text == null || !mounted) return;
+    if (text.isEmpty) { toast(context, 'Could not read any handwriting on this page.', error: true); return; }
+    p.ocr = text;
+    s.changed();
+    if (!mounted) return;
+    showDialog<void>(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('Your handwriting as text'),
+      content: SizedBox(width: 420, child: SingleChildScrollView(child: SelectableText(text, style: const TextStyle(height: 1.5)))),
+      actions: [
+        TextButton(onPressed: () { Clipboard.setData(ClipboardData(text: text)); Navigator.pop(ctx); toast(context, 'Copied'); }, child: const Text('Copy')),
+        TextButton(onPressed: () { Navigator.pop(ctx); _addPage('typed'); page.text = text; s.changed(); setState(() {}); }, child: const Text('Add as typed page')),
+        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
+      ],
+    ));
+  }
+
+  Future<void> _exportPdf() async {
+    try {
+      final bytes = exportPdf(nb);
+      final name = '${nb.title.replaceAll(RegExp(r'[^A-Za-z0-9 _-]'), '').trim().replaceAll(' ', '_')}.pdf';
+      await FilePicker.platform.saveFile(fileName: name.isEmpty ? 'notebook.pdf' : name, bytes: bytes, type: FileType.custom, allowedExtensions: ['pdf']);
+      if (mounted) toast(context, 'PDF ready: $name');
+    } catch (_) {
+      if (mounted) toast(context, 'Could not make the PDF.', error: true);
+    }
   }
 }

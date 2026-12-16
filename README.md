@@ -16,3 +16,19 @@ flutter run -d chrome
 Then open Settings and paste your Gemini key. (Optional: `GEMINI_API_KEY` in `.env` plus `./run.sh` sets a default.)
 
 The key is compiled into the build, so use a personal key and do not host the web build publicly.
+
+## Notebook toolkit
+- **Pens:** ballpoint, fountain (width follows speed), pencil, highlighter. Strokes are smoothed. Tap an active tool again for its options (colour, thickness, pen type).
+- **Shapes:** line, arrow, rectangle, ellipse, triangle. Or hold at the end of a stroke to turn it into a clean line, rectangle or ellipse.
+- **Erasers:** whole stroke, or just the touched part. A fast swipe cannot skip a line.
+- **Select (lasso):** draw a loop, then drag to move, pull the corner dot to resize, copy, cut, paste, duplicate, recolour or delete. Works on ink and pictures.
+- **Pictures:** add an image (up to 1.2 MB) and move or resize it with the select tool.
+- **Pages:** thumbnails, drag to reorder, duplicate, clear, delete; paper colour (white, cream, gray) and template (grid, ruled, dot, blank, cornell, problems).
+- **Zoom:** buttons, the percent label resets to 100%, or pinch with two fingers. Move page tool to pan.
+- **Laser pointer:** a fading red trail that is not saved.
+- **Search:** across all notebooks in the Library and inside a notebook. Handwriting is searchable after "Handwriting to text" (AI).
+- **Handwriting to text:** reads the page with Gemini; copy it or add it as a typed page.
+- **Export:** PDF of the whole notebook (paper, pictures, text and ink as vector lines), or Markdown.
+- **Library:** favourites (star), rename (long press), search.
+
+Not built yet (compared with GoodNotes): annotating imported PDFs, text boxes you can drag anywhere, stickers, a ruler, table of contents and outline, folders, audio recording, shared notebooks, and Apple Pencil pressure and tilt. Handwriting-to-text replaces nothing on the page; it creates text beside it.
