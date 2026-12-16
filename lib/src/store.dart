@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'models.dart';
+import 'cloud.dart';
 import 'services.dart' show Ai;
 
 /// The seeded concept path, in learning order.
@@ -11,7 +12,7 @@ const conceptPath = ['Functions', 'Derivatives', 'Composition', 'Chain rule', 'C
 const levelNames = ['NEXT', 'EXPOSED', 'FAMILIAR', 'UNDERSTOOD', 'APPLIED'];
 
 class Store extends ChangeNotifier {
-  Store(this._p, this._db, this.userId) {
+  Store(this._p, this._db, this.userId, {this.cloud = false}) {
     cfg = AiConfig(key: _p.getString('key')); // a key typed in Settings wins; otherwise GROQ_API_KEY from the build
     nudge = _p.getInt('nudge') ?? 1;
     dailyCap = _p.getInt('dailyCap') ?? 150;
@@ -20,17 +21,22 @@ class Store extends ChangeNotifier {
     palm = _p.getBool('palm') ?? false;
     consent = _p.getBool('consent') ?? false;
     for (final a in agentNames) { agents[a] = _p.getBool('agent_$a') ?? a != 'Recall'; }
-    try {
-      final d = jsonDecode(_db.get('data:$userId') ?? '{}') as Map;
-      notebooks = [for (final n in (d['notebooks'] as List? ?? [])) Notebook.fromJson(n)];
-      evidence = [for (final e in (d['evidence'] as List? ?? [])) Evidence.fromJson(e)];
-      course = [for (final c in (d['course'] as List? ?? [])) CourseItem.fromJson(c)];
-      courseGoal = d['goal'] ?? '';
-    } catch (_) {}
+    try { _apply(jsonDecode(_db.get('data:$userId') ?? '{}') as Map); } catch (_) {}
   }
+
+  void _apply(Map d) {
+    notebooks = [for (final n in (d['notebooks'] as List? ?? [])) Notebook.fromJson(n)];
+    evidence = [for (final e in (d['evidence'] as List? ?? [])) Evidence.fromJson(e)];
+    course = [for (final c in (d['course'] as List? ?? [])) CourseItem.fromJson(c)];
+    courseGoal = d['goal'] ?? '';
+  }
+
   final SharedPreferences _p;
   final Box<String> _db; // notebooks, evidence and course live here, one record per account
   final String userId;
+  final bool cloud; // signed in to the online account: notebooks sync and AI goes through the server
+  String syncStatus = '';
+  Timer? _push;
   static const agentNames = ['Spotter', 'Coach', 'Visualizer', 'Wonder', 'Recall', 'Sources'];
   late AiConfig cfg;
   late int nudge; // 0 quiet, 1 normal, 2 eager
@@ -150,12 +156,56 @@ class Store extends ChangeNotifier {
     _t = Timer(const Duration(milliseconds: 500), flush);
   }
 
-  Future<void> flush() => _db.put('data:$userId', jsonEncode({
+  Map<String, dynamic> _snapshot() => {
         'notebooks': notebooks.map((n) => n.toJson()).toList(),
         'evidence': evidence.take(500).map((e) => e.toJson()).toList(),
         'course': course.map((c) => c.toJson()).toList(),
         'goal': courseGoal,
-      }));
+      };
+
+  Future<void> flush() async {
+    await _db.put('data:$userId', jsonEncode(_snapshot()));
+    await _p.setInt('localAt:$userId', DateTime.now().millisecondsSinceEpoch);
+    if (cloud) {
+      _push?.cancel();
+      _push = Timer(const Duration(seconds: 3), _pushNow);
+    }
+  }
+
+  Future<void> _pushNow() async {
+    try {
+      await CloudSync.push(_snapshot(), DateTime.fromMillisecondsSinceEpoch(_p.getInt('localAt:$userId') ?? DateTime.now().millisecondsSinceEpoch));
+      syncStatus = 'Synced ${DateTime.now().toIso8601String().substring(11, 16)}';
+    } catch (_) {
+      syncStatus = 'Offline. Will sync when you are back online.';
+    }
+    notifyListeners();
+  }
+
+  /// Newest side wins: pull the account's copy, and push ours if it is newer.
+  Future<void> sync() async {
+    if (!cloud) return;
+    try {
+      final remote = await CloudSync.pull();
+      final localAt = DateTime.fromMillisecondsSinceEpoch(_p.getInt('localAt:$userId') ?? 0);
+      if (remote == null) { await _pushNow(); return; }
+      if (remote.at.isAfter(localAt)) {
+        _apply(remote.data);
+        await _db.put('data:$userId', jsonEncode(_snapshot()));
+        await _p.setInt('localAt:$userId', remote.at.millisecondsSinceEpoch);
+        syncStatus = 'Synced ${DateTime.now().toIso8601String().substring(11, 16)}';
+        notifyListeners();
+      } else if (localAt.isAfter(remote.at)) {
+        await _pushNow();
+      } else {
+        syncStatus = 'Up to date';
+        notifyListeners();
+      }
+    } catch (_) {
+      syncStatus = 'Offline. Will sync when you are back online.';
+      notifyListeners();
+    }
+  }
 
   Future<void> wipe() async {
     notebooks = []; evidence = []; course = []; courseGoal = '';

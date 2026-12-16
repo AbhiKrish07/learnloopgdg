@@ -4,7 +4,7 @@ import 'theme.dart';
 
 class SignIn extends StatefulWidget {
   const SignIn(this.auth, this.onDone, {super.key});
-  final Auth auth;
+  final AuthApi auth;
   final void Function(Account) onDone;
   @override
   State<SignIn> createState() => _SignInState();
@@ -51,11 +51,11 @@ class _SignInState extends State<SignIn> {
                 const SizedBox(height: 18),
                 SizedBox(width: double.infinity, child: NbBtn(create ? 'Create account' : 'Sign in', busy: busy, onTap: _go)),
                 const SizedBox(height: 12),
-                SizedBox(width: double.infinity, child: NbBtn('Continue as guest', primary: false, onTap: () async => widget.onDone(await widget.auth.guest()))),
+                if (widget.auth.hasGuest) SizedBox(width: double.infinity, child: NbBtn('Continue as guest', primary: false, onTap: () async => widget.onDone(await widget.auth.guest()))),
               ])),
               const SizedBox(height: 14),
               TextButton(onPressed: () => setState(() { create = !create; error = null; }), child: Text(create ? 'I already have an account' : 'New here? Create an account')),
-              const Text('Accounts and notebooks are stored on this device only.', style: TextStyle(color: C.mute, fontSize: 12.5)),
+              Text(widget.auth.hasGuest ? 'Accounts and notebooks are stored on this device only.' : 'Your notebooks sync to your account so you can sign in on any device.', style: TextStyle(color: C.mute, fontSize: 12.5)),
             ])),
           ),
         ),

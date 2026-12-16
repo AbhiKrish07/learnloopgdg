@@ -1,0 +1,54 @@
+// AI proxy: keeps the Gemini key on the server, requires a signed-in user, limits requests per user per day,
+// and only forwards the fields we expect. The client never chooses the model.
+import { createClient } from "jsr:@supabase/supabase-js@2";
+
+const CAP = Number(Deno.env.get("DAILY_CAP") ?? "300");
+const MODELS: Record<string, string> = {
+  main: Deno.env.get("GEMINI_MODEL") ?? "gemini-2.5-flash",
+  light: Deno.env.get("GEMINI_LIGHT_MODEL") ?? "gemini-2.5-flash-lite",
+};
+const MAX_BODY = 1_500_000; // characters, enough for a page image and a dozen passages
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+const reply = (status: number, body: unknown) =>
+  new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (req.method !== "POST") return reply(405, { error: "POST only" });
+
+  const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+  const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
+  const { data: { user } } = await admin.auth.getUser(token);
+  if (!user) return reply(401, { error: "Sign in to use AI features." });
+
+  const key = Deno.env.get("GEMINI_API_KEY");
+  if (!key) return reply(500, { error: "The server has no Gemini key yet." });
+
+  const raw = await req.text();
+  if (raw.length > MAX_BODY) return reply(413, { error: "That request is too large." });
+  let b: any;
+  try { b = JSON.parse(raw); } catch { return reply(400, { error: "Invalid request." }); }
+  if (!Array.isArray(b.messages) || b.messages.length < 1 || b.messages.length > 8) return reply(400, { error: "Invalid messages." });
+
+  const { data: n, error } = await admin.rpc("take_ai_call", { p_user: user.id, p_cap: CAP });
+  if (error) return reply(500, { error: "Usage check failed." });
+  if (n === -1) return reply(429, { error: `Daily AI limit of ${CAP} requests reached. It resets tomorrow.` });
+
+  const payload: Record<string, unknown> = {
+    model: MODELS[b.tier === "light" ? "light" : "main"],
+    temperature: typeof b.temperature === "number" ? Math.min(Math.max(b.temperature, 0), 1) : 0.2,
+    messages: b.messages,
+  };
+  if (b.response_format?.type === "json_object") payload.response_format = { type: "json_object" };
+
+  const r = await fetch("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  return new Response(await r.text(), { status: r.status, headers: { ...cors, "Content-Type": "application/json" } });
+});

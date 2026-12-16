@@ -55,6 +55,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 Text('Settings', style: h1(38)),
                 const SizedBox(height: 20),
                 NbCard(shadow: false, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  if (s.cloud) ...[
+                    const Lb('AI'),
+                    const SizedBox(height: 8),
+                    const Text('AI features run through LearnLoop\'s server. You do not need an API key.', style: TextStyle(height: 1.4)),
+                    const SizedBox(height: 16),
+                    const Lb('Sync'),
+                    const SizedBox(height: 6),
+                    Text(s.syncStatus.isEmpty ? 'Not synced yet' : s.syncStatus, style: const TextStyle(color: C.mute)),
+                    const SizedBox(height: 10),
+                    NbBtn('Sync now', primary: false, small: true, onTap: () async { await s.flush(); await s.sync(); }),
+                  ] else ...[
                   const Lb('Provider'),
                   const SizedBox(height: 8),
                   const Wrap(children: [NbChip('Google Gemini', on: true)]),
@@ -73,6 +84,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     NbBtn('Save and test', busy: testing, onTap: key.text.trim().isEmpty ? null : _test),
                     NbBtn('Save only', primary: false, onTap: () async { await s.saveKey(key.text); if (mounted) toast(context, 'Key saved on this device'); }),
                   ]),
+                  ],
                 ])),
                 const SizedBox(height: 18),
                 NbCard(shadow: false, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

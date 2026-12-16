@@ -177,5 +177,7 @@ class AiConfig {
   String get visionName => modelName;
   /// A cheaper, faster model for the frequent jobs (page checks, hints, cards, formatting).
   String get lightName => const String.fromEnvironment('GEMINI_LIGHT_MODEL', defaultValue: 'gemini-2.5-flash-lite');
-  bool get ready => cleanKey.isNotEmpty;
+  /// Ready with a personal key, or when the server proxy is available and someone is signed in.
+  bool get ready => cleanKey.isNotEmpty || (cloudReady?.call() ?? false);
+  static bool Function()? cloudReady;
 }

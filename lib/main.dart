@@ -3,6 +3,8 @@ import 'package:hive_ce_flutter/hive_ce_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:async';
 import 'src/auth.dart';
+import 'src/cloud.dart';
+import 'src/models.dart';
 import 'src/errors.dart';
 import 'src/legal.dart';
 import 'src/home.dart';
@@ -16,6 +18,7 @@ Future<void> main() async {
   final box = await Hive.openBox<String>('learnloop');
   ErrorLog.init(box);
   final prefs = await SharedPreferences.getInstance();
+  if (!localOnly) await initCloud();
   runZonedGuarded(() => runApp(LearnLoopApp(prefs, box)), (e, st) => ErrorLog.record('zone', '$e', st));
 }
 
@@ -28,17 +31,24 @@ class LearnLoopApp extends StatefulWidget {
 }
 
 class _LearnLoopAppState extends State<LearnLoopApp> {
-  late final auth = Auth(widget.box);
+  late final AuthApi auth = localOnly ? Auth(widget.box) : CloudAuth();
   Store? store;
 
   @override
   void initState() {
     super.initState();
     final a = auth.current;
-    if (a != null) store = Store(widget.prefs, widget.box, a.id);
+    AiConfig.cloudReady = () => !localOnly && auth.current != null;
+    if (a != null) store = _make(a);
   }
 
-  void _in(Account a) => setState(() => store = Store(widget.prefs, widget.box, a.id));
+  Store _make(Account a) {
+    final s = Store(widget.prefs, widget.box, a.id, cloud: !localOnly);
+    s.sync();
+    return s;
+  }
+
+  void _in(Account a) => setState(() => store = _make(a));
 
   Future<void> _out() async {
     await store?.flush();

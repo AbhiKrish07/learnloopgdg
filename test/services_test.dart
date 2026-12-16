@@ -15,6 +15,7 @@ Notebook nb() => Notebook(id: 'n', title: 'Memory', sources: [
 void main() {
   courseTests();
   budgetTests();
+  proxyTests();
   test('expression evaluator', () {
     expect(Expr('2x+3').eval({'x': 4}), 11);
     expect(Expr('a*x^2').eval({'a': 2, 'x': 3}), 18);
@@ -89,5 +90,25 @@ void budgetTests() {
     Ai.allowed = () => false;
     expect(() => fake({'ok': true}).json('s', 'u'), throwsA(isA<AiException>()));
     Ai.allowed = null;
+  });
+}
+
+void proxyTests() {
+  test('with the server proxy, requests go to the function with the signed-in token and no model or key', () async {
+    Uri? seen; Map? sent; Map<String, String>? hdr;
+    final client = MockClient((r) async {
+      seen = r.url; sent = jsonDecode(r.body); hdr = r.headers;
+      return http.Response(jsonEncode({'choices': [{'message': {'content': '{"ok":true}'}}]}), 200);
+    });
+    Ai.proxyUrl = 'https://x.supabase.co/functions/v1/ai';
+    Ai.anonKey = 'anon';
+    Ai.token = () async => 'user-jwt';
+    final r = await Ai(AiConfig(key: ''), client: client, light: true).json('s', 'u');
+    Ai.proxyUrl = null; Ai.token = null;
+    expect(r['ok'], true);
+    expect(seen.toString(), contains('/functions/v1/ai'));
+    expect(sent!['tier'], 'light');
+    expect(sent!.containsKey('model'), isFalse);
+    expect(hdr!['authorization'], 'Bearer user-jwt');
   });
 }

@@ -8,10 +8,22 @@ class Account {
   final String id, email, name;
 }
 
+/// What the app needs from an account system, local or online.
+abstract class AuthApi {
+  Account? get current;
+  bool get hasGuest;
+  Future<Account> signUp(String name, String email, String pw);
+  Future<Account> signIn(String email, String pw);
+  Future<Account> guest();
+  Future<void> signOut();
+}
+
 /// Local accounts for the MVP: salted, stretched password hashes in an on-device Hive box.
 /// Replace with a real identity provider (Google/GitHub OAuth) when there is a backend.
-class Auth {
+class Auth implements AuthApi {
   Auth(this._box);
+  @override
+  bool get hasGuest => true;
   final Box<String> _box;
 
   static String _hash(String pw, String salt) {

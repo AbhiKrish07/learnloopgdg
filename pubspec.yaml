@@ -43,6 +43,7 @@ dependencies:
   crypto: ^3.0.8
   file_picker: ^8.3.7
   syncfusion_flutter_pdf: ^35.2.17
+  supabase_flutter: ^2.18.5
 
 dev_dependencies:
   flutter_test:
