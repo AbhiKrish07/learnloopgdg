@@ -1,5 +1,23 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// Which pet the learner picked. Saved on this device.
+enum Pet { ghost, shadow, loop }
+
+final petChoice = ValueNotifier<Pet>(Pet.ghost);
+
+void loadPet(SharedPreferences p) {
+  final n = p.getString('pet');
+  petChoice.value = Pet.values.where((e) => e.name == n).firstOrNull ?? Pet.ghost;
+}
+
+Future<void> setPet(SharedPreferences p, Pet v) async {
+  petChoice.value = v;
+  await p.setString('pet', v.name);
+}
+
+String petName(Pet p) => switch (p) { Pet.ghost => 'Ghost', Pet.shadow => 'Shadow', Pet.loop => 'Loop' };
 
 /// How the study buddy feels. It follows what the AI is doing.
 enum Mood { idle, happy, thinking, alert, sleepy }
@@ -41,10 +59,10 @@ class _BuddyState extends State<Buddy> with SingleTickerProviderStateMixin {
         child: SizedBox(
           width: widget.size,
           height: widget.size * (widget.shadow ? 1.12 : 1),
-          child: AnimatedBuilder(
+          child: ValueListenableBuilder<Pet>(valueListenable: petChoice, builder: (_, pet, __) => AnimatedBuilder(
             animation: _c,
-            builder: (_, __) => CustomPaint(painter: BuddyPainter(widget.mood, widget.color, widget.animate ? _c.value : 0, widget.shadow)),
-          ),
+            builder: (_, __) => CustomPaint(painter: pet == Pet.loop ? BuddyPainter(widget.mood, widget.color, widget.animate ? _c.value : 0, widget.shadow) : SimplePetPainter(pet, widget.mood, widget.animate ? _c.value : 0, widget.shadow)),
+          )),
         ),
       );
 }
@@ -170,4 +188,95 @@ class BuddyPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant BuddyPainter old) => old.t != t || old.mood != mood || old.color != color;
+}
+
+
+/// The two flat, bold pets: a white speech-bubble ghost and a black shadow cat. Eyes carry the mood.
+class SimplePetPainter extends CustomPainter {
+  SimplePetPainter(this.pet, this.mood, this.t, this.shadow);
+  final Pet pet;
+  final Mood mood;
+  final double t;
+  final bool shadow;
+
+  static const _ink = Color(0xFF0B0B0B);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final s = size.width;
+    final bob = math.sin(t * 2 * math.pi * (mood == Mood.thinking ? 2 : 1)) * s * .02;
+    if (shadow) canvas.drawOval(Rect.fromCenter(center: Offset(s / 2, s * 1.05), width: s * .6, height: s * .1), Paint()..color = const Color(0x33000000));
+    canvas.save();
+    canvas.translate(0, bob - (mood == Mood.alert ? s * .03 : 0));
+    final ghost = pet == Pet.ghost;
+    late final Path body;
+    if (ghost) {
+      // a speech bubble: round, with a small tail at the lower left
+      body = Path()
+        ..moveTo(s * .2, s * .86)
+        ..cubicTo(s * .1, s * .62, s * .08, s * .3, s * .3, s * .15)
+        ..cubicTo(s * .5, s * .03, s * .86, s * .12, s * .9, s * .42)
+        ..cubicTo(s * .94, s * .7, s * .7, s * .84, s * .5, s * .82)
+        ..cubicTo(s * .4, s * .81, s * .32, s * .88, s * .2, s * .86)
+        ..close();
+      // thick black offset behind it, like a drop shape
+      canvas.drawPath(body.shift(Offset(-s * .025, s * .04)), Paint()..color = _ink);
+      canvas.drawPath(body.shift(Offset(-s * .045, s * .02)), Paint()..color = _ink..style = PaintingStyle.stroke..strokeWidth = s * .06..strokeJoin = StrokeJoin.round);
+      canvas.drawPath(body, Paint()..color = Colors.white);
+    } else {
+      // a soft black cat head with two ears
+      final head = Path()
+        ..moveTo(s * .16, s * .82)
+        ..cubicTo(s * .06, s * .6, s * .12, s * .4, s * .2, s * .2)
+        ..lineTo(s * .3, s * .3)
+        ..cubicTo(s * .42, s * .26, s * .58, s * .26, s * .7, s * .3)
+        ..lineTo(s * .8, s * .2)
+        ..cubicTo(s * .88, s * .4, s * .94, s * .6, s * .84, s * .82)
+        ..cubicTo(s * .7, s * .92, s * .3, s * .92, s * .16, s * .82)
+        ..close();
+      body = head;
+      canvas.drawPath(body, Paint()..shader = const RadialGradient(center: Alignment(-.3, -.5), radius: 1, colors: [Color(0xFF3A3A44), _ink]).createShader(Rect.fromLTWH(0, 0, s, s)));
+    }
+    _eyes(canvas, s, ghost);
+    canvas.restore();
+  }
+
+  void _eyes(Canvas canvas, double s, bool ghost) {
+    final eye = ghost ? _ink : Colors.white;
+    final hi = ghost ? Colors.white : _ink;
+    final fill = Paint()..color = eye;
+    final line = Paint()..color = eye..style = PaintingStyle.stroke..strokeWidth = s * .045..strokeCap = StrokeCap.round;
+    final cy = ghost ? s * .42 : s * .56;
+    final xs = ghost ? [s * .44, s * .7] : [s * .36, s * .64];
+    final blink = ((t % 1.0) > .94) && mood != Mood.sleepy;
+    final rw = ghost ? s * .075 : s * .06, rh = ghost ? s * .085 : s * .085;
+    for (var i = 0; i < 2; i++) {
+      final cx = xs[i];
+      if (blink || mood == Mood.sleepy) {
+        canvas.drawLine(Offset(cx - rw, cy), Offset(cx + rw, cy + (mood == Mood.sleepy ? s * .012 : 0)), line);
+        continue;
+      }
+      if (mood == Mood.happy) {
+        canvas.drawArc(Rect.fromCenter(center: Offset(cx, cy + s * .02), width: rw * 2.2, height: rh * 1.6), math.pi, math.pi, false, line);
+        continue;
+      }
+      var dx = 0.0, dy = 0.0, k = 1.0;
+      if (mood == Mood.thinking) { dx = s * .02; dy = -s * .03; }
+      if (mood == Mood.alert) k = 1.25;
+      canvas.drawOval(Rect.fromCenter(center: Offset(cx + dx, cy + dy), width: rw * 2 * k, height: rh * 2 * k), fill);
+      canvas.drawCircle(Offset(cx + dx - rw * .35, cy + dy - rh * .4), s * .02, Paint()..color = hi);
+    }
+    if (mood == Mood.alert) {
+      canvas.drawCircle(Offset(s * .88, s * .14), s * .075, Paint()..color = const Color(0xFFFFC857));
+      canvas.drawCircle(Offset(s * .88, s * .14), s * .075, Paint()..color = _ink..style = PaintingStyle.stroke..strokeWidth = s * .03);
+      canvas.drawLine(Offset(s * .88, s * .105), Offset(s * .88, s * .145), Paint()..color = _ink..strokeWidth = s * .03..strokeCap = StrokeCap.round);
+      canvas.drawCircle(Offset(s * .88, s * .173), s * .006, Paint()..color = _ink);
+    }
+    if (mood == Mood.thinking) {
+      for (var i = 0; i < 3; i++) { canvas.drawCircle(Offset(s * (.84 + i * .05), s * (.1 - i * .03)), s * (.014 + i * .007), Paint()..color = _ink); }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant SimplePetPainter old) => old.t != t || old.mood != mood || old.pet != pet;
 }

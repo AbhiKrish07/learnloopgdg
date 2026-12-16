@@ -34,7 +34,7 @@ The key is compiled into the build, so use a personal key and do not host the we
 Not built yet (compared with GoodNotes): annotating imported PDFs, text boxes you can drag anywhere, stickers, a ruler, table of contents and outline, folders, audio recording, shared notebooks, and Apple Pencil pressure and tilt. Handwriting-to-text replaces nothing on the page; it creates text beside it.
 
 ## Study buddy, study tools, folders
-- **Loop, the study buddy:** a purple blob drawn in code (`lib/src/buddy.dart`). It is the Coach button and the panel header, and changes mood: calm, alert when the Coach finds a slip, thinking while the AI works.
+- **Study buddy:** pick Ghost (default), Shadow or Loop in Settings. All three are drawn in code (`lib/src/buddy.dart`). It is the Coach button and the panel header, and changes mood: calm, alert when the Coach finds a slip, thinking while the AI works.
 - **Study tab (AI):** tidy my notes, summarise, key terms, cheat sheet, 5-day study plan, explain simply. Results come from your own notes only; add any result as a new page or copy it.
 - **Folders:** create folders in the Library, move notebooks into them with the folder icon, delete a folder without losing its notebooks.
 - **Files tab:** every source (PDF, paper, pasted text) from every notebook in one list, with search, type filters, open its notebook, and remove. Files are still added from a notebook's Studio tab.

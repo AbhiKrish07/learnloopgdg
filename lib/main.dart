@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:hive_ce_flutter/hive_ce_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:async';
+import 'src/buddy.dart';
 import 'src/auth.dart';
 import 'src/cloud.dart';
 import 'src/models.dart';
@@ -18,6 +19,7 @@ Future<void> main() async {
   final box = await Hive.openBox<String>('learnloop');
   ErrorLog.init(box);
   final prefs = await SharedPreferences.getInstance();
+  loadPet(prefs);
   if (!localOnly) await initCloud();
   runZonedGuarded(() => runApp(LearnLoopApp(prefs, box)), (e, st) => ErrorLog.record('zone', '$e', st));
 }

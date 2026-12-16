@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 void main() {
+  petTests();
   testWidgets('the buddy draws in every mood without errors', (t) async {
     for (final m in Mood.values) {
       await t.pumpWidget(MaterialApp(home: Center(child: Buddy(size: 80, mood: m, shadow: true))));
@@ -27,5 +28,18 @@ void main() {
     final c = Coach(Ai(AiConfig(key: 'AIzaTest'), client: MockClient((r) async => http.Response(jsonEncode({'choices': [{'message': {'content': '{"text":"- point one"}'}}]}), 200))));
     expect(() => c.study('summary', 'hi'), throwsA(isA<AiException>()));
     expect(await c.study('summary', 'Backprop sends gradients backwards through the graph using the chain rule.'), '- point one');
+  });
+}
+
+void petTests() {
+  testWidgets('every pet draws in every mood', (t) async {
+    for (final p in Pet.values) {
+      petChoice.value = p;
+      for (final m in Mood.values) {
+        await t.pumpWidget(MaterialApp(home: Center(child: Buddy(size: 80, mood: m, shadow: true))));
+        await t.pump(const Duration(milliseconds: 500));
+      }
+    }
+    petChoice.value = Pet.ghost;
   });
 }

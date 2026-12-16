@@ -4,6 +4,7 @@ import 'errors.dart';
 import 'legal.dart';
 import 'services.dart';
 import 'store.dart';
+import 'buddy.dart';
 import 'theme.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -88,6 +89,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ])),
                 const SizedBox(height: 18),
                 NbCard(shadow: false, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Lb('Your study buddy'),
+                  const SizedBox(height: 10),
+                  ValueListenableBuilder<Pet>(valueListenable: petChoice, builder: (_, cur, __) => Wrap(spacing: 14, runSpacing: 14, children: [
+                    for (final p in Pet.values) GestureDetector(
+                      onTap: () => setPet(widget.store.prefs, p),
+                      child: Container(width: 96, padding: const EdgeInsets.symmetric(vertical: 10), decoration: BoxDecoration(color: cur == p ? C.accent : C.panel, borderRadius: BorderRadius.circular(14), border: Border.all(color: C.ink, width: cur == p ? 3 : 1.5)), child: Column(children: [
+                        _PetPreview(p), const SizedBox(height: 4), Text(petName(p), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                      ])),
+                    ),
+                  ])),
+                ])),
+                const SizedBox(height: 18),
+                NbCard(shadow: false, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   const Lb('Proactive AI'),
                   const SizedBox(height: 10),
                   const Text('How soon after you stop writing the Spotter checks the page.', style: TextStyle(color: C.mute, height: 1.4)),
@@ -144,4 +158,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ),
       );
+}
+
+
+/// Shows one pet regardless of the current choice.
+class _PetPreview extends StatelessWidget {
+  const _PetPreview(this.pet);
+  final Pet pet;
+  @override
+  Widget build(BuildContext context) => SizedBox(width: 64, height: 64, child: CustomPaint(painter: pet == Pet.loop ? BuddyPainter(Mood.happy, const Color(0xFF8E73DB), 0, false) : SimplePetPainter(pet, Mood.idle, 0, false)));
 }

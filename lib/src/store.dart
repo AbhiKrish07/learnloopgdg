@@ -36,6 +36,7 @@ class Store extends ChangeNotifier {
   }
 
   final SharedPreferences _p;
+  SharedPreferences get prefs => _p;
   final Box<String> _db; // notebooks, evidence and course live here, one record per account
   final String userId;
   final bool cloud; // signed in to the online account: notebooks sync and AI goes through the server
