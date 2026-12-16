@@ -57,3 +57,12 @@ Stop and fix first if: any tester loses notebooks, a key or private data appears
 
 ## Not in the beta
 Collaboration, payments, institution features, native App Store packaging, spaced repetition scheduling.
+
+## Phase 1 progress
+| Item | State |
+|---|---|
+| Spotter evaluation set (15 correct, 15 slips) and runner | Done: `GEMINI_API_KEY=... flutter test test/eval_test.dart`. **Not yet run with a key; the numbers are unknown.** |
+| Scanned PDFs | Built: Gemini reads the PDF directly (first 20 pages, up to 14 MB). Tested with mocks only; the `ai` function with the new `ocr` action is deployed. |
+| Paraphrase search | Built: embeddings (256 numbers per passage) blended with keyword search; indexed lazily on the first question; falls back to keywords on any failure. Tested with mocks only. |
+| Phone walkthrough | Library, notebook, flag sheet, Growth, Path, Check, Settings checked at 390 px wide. Studio and large-text size not checked. |
+| iPad, iOS and macOS builds | Not started. Needs a Mac with Xcode set up and an iPad with Pencil. |

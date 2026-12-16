@@ -91,6 +91,64 @@ class Ai {
     }
     throw last ?? AiException('Something went wrong.');
   }
+
+  bool get _proxied => proxyUrl != null && cfg.cleanKey.isEmpty;
+
+  Future<Map<String, String>> _headers({bool google = false}) async => _proxied
+      ? {'Authorization': 'Bearer ${await token?.call() ?? ''}', 'apikey': anonKey ?? '', 'Content-Type': 'application/json'}
+      : google
+          ? {'x-goog-api-key': cfg.cleanKey, 'Content-Type': 'application/json'}
+          : {'Authorization': 'Bearer ${cfg.cleanKey}', 'Content-Type': 'application/json'};
+
+  void _gate() {
+    if (allowed != null && !allowed!()) throw AiException('You have reached today\'s AI limit. It resets tomorrow, or raise it in Settings.');
+    onCall?.call();
+  }
+
+  /// Embeddings for meaning-based search. Each vector is cut to 256 numbers, normalised and stored as small integers.
+  Future<List<List<int>>> embed(List<String> texts) async {
+    final out = <List<int>>[];
+    for (var i = 0; i < texts.length; i += 100) {
+      final batch = texts.sublist(i, i + 100 < texts.length ? i + 100 : texts.length);
+      _gate();
+      final uri = _proxied ? Uri.parse(proxyUrl!) : Uri.parse('${cfg.url.replaceAll(RegExp(r'/+$'), '')}/embeddings');
+      final body = jsonEncode(_proxied ? {'action': 'embed', 'input': batch} : {'model': 'gemini-embedding-001', 'input': batch});
+      final r = await _http.post(uri, headers: await _headers(), body: body).timeout(const Duration(seconds: 60));
+      if (r.statusCode != 200) throw AiException('Search index failed (${r.statusCode}).');
+      final data = jsonDecode(utf8.decode(r.bodyBytes))['data'] as List;
+      for (final d in data) { out.add(_quantize([for (final x in (d['embedding'] as List)) (x as num).toDouble()])); }
+    }
+    return out;
+  }
+
+  /// Reads a scanned PDF with Gemini and returns [{page, text}]. Used only when a PDF has no text layer.
+  Future<List<Map<String, dynamic>>> ocrPdf(List<int> bytes, {int maxPages = 20}) async {
+    if (bytes.length > 14 * 1024 * 1024) throw AiException('Scanned PDFs can be up to 14 MB.');
+    _gate();
+    const prompt = 'Transcribe the text of this scanned document page by page, for only the first %MAX% pages. Keep the reading order. '
+        'Write maths in plain text such as x^2 and sqrt(x). Do not summarise, translate or add commentary. '
+        'Return JSON only: {"pages":[{"page":1,"text":"..."}]}';
+    final p = prompt.replaceAll('%MAX%', '$maxPages');
+    final b64 = base64Encode(bytes);
+    final uri = _proxied ? Uri.parse(proxyUrl!) : Uri.parse('https://generativelanguage.googleapis.com/v1beta/models/${cfg.modelName}:generateContent');
+    final body = jsonEncode(_proxied
+        ? {'action': 'ocr', 'pdf': b64, 'prompt': p}
+        : {
+            'contents': [
+              {'parts': [{'inline_data': {'mime_type': 'application/pdf', 'data': b64}}, {'text': p}]}
+            ],
+            'generationConfig': {'responseMimeType': 'application/json', 'temperature': 0},
+          });
+    final r = await _http.post(uri, headers: await _headers(google: true), body: body).timeout(const Duration(minutes: 3));
+    if (r.statusCode != 200) throw AiException('Could not read the scanned PDF (${r.statusCode}).');
+    final text = jsonDecode(utf8.decode(r.bodyBytes))['candidates'][0]['content']['parts'][0]['text'] as String? ?? '';
+    final j = parseJsonObject(text);
+    final pages = [
+      for (final x in (j?['pages'] as List? ?? []))
+        if (x is Map && (x['text'] as String? ?? '').trim().isNotEmpty) {'page': (x['page'] as num?)?.toInt() ?? 0, 'text': (x['text'] as String).replaceAll(RegExp(r'\s+'), ' ').trim()}
+    ];
+    return pages.take(maxPages).toList();
+  }
 }
 
 Map<String, dynamic>? parseJsonObject(String raw) {
@@ -286,6 +344,32 @@ List<Map<String, dynamic>> extractPdf(List<int> bytes) {
   }
 }
 
+List<int> _quantize(List<double> v) {
+  final cut = v.take(256).toList();
+  final n = m.sqrt(cut.fold<double>(0, (a, x) => a + x * x));
+  return [for (final x in cut) n == 0 ? 0 : (x / n * 127).round().clamp(-127, 127)];
+}
+
+double _cos(List<int> a, List<int> b) {
+  var d = 0;
+  final n = a.length < b.length ? a.length : b.length;
+  for (var i = 0; i < n; i++) { d += a[i] * b[i]; }
+  return d / (127 * 127);
+}
+
+/// Builds the meaning index for PDFs that do not have one yet. Quietly does nothing if it fails; keyword search still works.
+Future<void> ensureIndexed(Ai ai, Notebook nb, {Set<String>? only}) async {
+  for (final x in nb.sources) {
+    if (x.kind != 'pdf' || x.vecs != null || x.passages.isEmpty) continue;
+    if (only != null && only.isNotEmpty && !only.contains(x.id)) continue;
+    try {
+      final chunks = chunkPages(x.passages);
+      if (chunks.isEmpty || chunks.length > 400) continue;
+      x.vecs = await ai.embed([for (final c in chunks) c['text'] as String]);
+    } catch (_) {}
+  }
+}
+
 /// Splits pages into passages of about 220 words with 30 words of overlap. Keeps the page number.
 List<Map<String, dynamic>> chunkPages(List<Map<String, dynamic>> pages, {int size = 220, int overlap = 30}) {
   final out = <Map<String, dynamic>>[];
@@ -306,13 +390,18 @@ List<String> _terms(String t) => RegExp(r'[a-z0-9]+').allMatches(t.toLowerCase()
 
 /// Everything the AI may read: the student's own notes and the passages of the chosen sources.
 /// With a query it keeps the best matches (keyword scoring, no network); without one it samples evenly.
-List<Paper> evidenceFor(Notebook nb, {String? query, Set<String>? only, int k = 12}) {
+List<Paper> evidenceFor(Notebook nb, {String? query, Set<String>? only, int k = 12, List<int>? queryVec}) {
   final all = <Paper>[];
+  final vec = <String, List<int>>{};
   for (final x in nb.sources) {
     if (only != null && only.isNotEmpty && !only.contains(x.id)) continue;
     if (x.kind == 'pdf') {
+      var ci = 0;
       for (final c in chunkPages(x.passages)) {
-        all.add(Paper(id: '${x.id}:${all.length}', title: '${x.title}, p. ${c['page']}', abstract: c['text'], kind: 'passage'));
+        final id = '${x.id}:${all.length}';
+        all.add(Paper(id: id, title: '${x.title}, p. ${c['page']}', abstract: c['text'], kind: 'passage'));
+        if (x.vecs != null && ci < x.vecs!.length) vec[id] = x.vecs![ci];
+        ci++;
       }
     } else if (x.abstract.isNotEmpty) {
       all.add(Paper(id: x.id, title: x.title, year: x.year, abstract: x.abstract, authors: x.authors, venue: x.venue, doi: x.doi, url: x.url, kind: x.kind));
@@ -330,7 +419,7 @@ List<Paper> evidenceFor(Notebook nb, {String? query, Set<String>? only, int k = 
   all.removeWhere(mine.contains);
   k = k - mine.length;
   final q = _terms(query ?? '');
-  if (q.isEmpty) {
+  if (q.isEmpty && queryVec == null) {
     final step = all.length / (k < 1 ? 1 : k);
     return [...mine, for (var i = 0; i < k && i < all.length; i++) all[(i * step).floor()]];
   }
@@ -345,7 +434,16 @@ List<Paper> evidenceFor(Notebook nb, {String? query, Set<String>? only, int k = 
     }
     return s;
   }
-  final idx = List.generate(all.length, (i) => i)..sort((a, b) => score(b).compareTo(score(a)));
+  final kw = [for (var i = 0; i < all.length; i++) score(i)];
+  final top = kw.fold<double>(0, (a, x) => x > a ? x : a);
+  // Keyword match plus meaning match: a paraphrased question still finds the right passage.
+  double blend(int i) {
+    final v = vec[all[i].id];
+    final sem = (queryVec != null && v != null) ? _cos(queryVec, v).clamp(0, 1).toDouble() : 0.0;
+    final k1 = top > 0 ? kw[i] / top : 0.0;
+    return queryVec != null && vec.isNotEmpty ? 0.35 * k1 + 0.65 * sem : k1;
+  }
+  final idx = List.generate(all.length, (i) => i)..sort((a, b) => blend(b).compareTo(blend(a)));
   final pick = idx.take(k).toList()..sort();
   return [...mine, for (final i in pick) all[i]];
 }
@@ -367,6 +465,18 @@ class _Sec {
 class Coach {
   Coach(this.ai);
   final Ai ai;
+  /// Embeds the question (and indexes new PDFs once) so retrieval can match meaning, not just words. Null means keyword search only.
+  Future<List<int>?> _queryVec(Notebook nb, String question, Set<String>? only) async {
+    if (!nb.sources.any((x) => x.kind == 'pdf')) return null;
+    try {
+      await ensureIndexed(ai, nb, only: only);
+      if (!nb.sources.any((x) => x.vecs != null)) return null;
+      return (await ai.embed([question])).first;
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Frequent, simple jobs use the light model.
   late final Ai _lite = Ai(ai.cfg, light: true, client: ai._http);
 
@@ -539,7 +649,8 @@ class Coach {
   // ─────────── NotebookLM-style artifacts, grounded in sources and notes ───────────
 
   Future<Artifact> document(String kind, Notebook nb, {String? question, Set<String>? only}) async {
-    final ev = evidenceFor(nb, query: question, only: only, k: 14);
+    final qv = question == null ? null : await _queryVec(nb, question, only);
+    final ev = evidenceFor(nb, query: question, only: only, k: 14, queryVec: qv);
     if (ev.isEmpty) throw AiException('Add a source or write some typed notes first.');
     final q = question ?? (nb.concept.isNotEmpty ? nb.concept : nb.title);
     late Map<String, dynamic> d;
@@ -642,7 +753,8 @@ class Coach {
 
   /// Answers a question using only the sources and notes; cites [n].
   Future<Msg> ask(Notebook nb, String question, {Set<String>? only}) async {
-    final ev = evidenceFor(nb, query: question, only: only);
+    final qv = await _queryVec(nb, question, only);
+    final ev = evidenceFor(nb, query: question, only: only, queryVec: qv);
     if (ev.isEmpty) throw AiException('Add a source or write some typed notes first.');
     final history = nb.chat.takeLast(6).map((m) => '${m.role}: ${m.text}').join('\n');
     final d = await ai.json('Answer using only the sources, which include the student own notes (titled My notes) and passages of their PDFs. When useful, relate what the student wrote to what the sources say. Cite evidence ids like "E2" inside the answer. If the sources do not answer it, say so plainly. Schema: {"answer":"text with [E1] style citations"}',

@@ -63,7 +63,18 @@ class _StudioViewState extends State<StudioView> {
       final pages = extractPdf(file.bytes!);
       final text = pages.map((p) => p['text'] as String).join(' ').trim();
       if (text.length < 40) {
-        toast(context, 'No text found. This looks like a scanned PDF, which needs OCR and is not supported yet.');
+        // No text layer: this is a scan. Offer to read it with Gemini (up to 20 pages).
+        final ok = await aiReady(context, s);
+        if (!ok) { if (mounted) setState(() => importing = false); return; }
+        if (mounted) toast(context, 'This looks like a scan. Reading it with AI (first 20 pages)…');
+        final read = await guarded(context, () => Ai(s.cfg).ocrPdf(file.bytes!));
+        if (read == null || read.isEmpty) {
+          if (mounted && read != null) toast(context, 'Could not find readable text in that PDF.', error: true);
+        } else {
+          nb.sources.add(Paper(id: newId('pdf'), title: '${file.name.replaceAll(RegExp(r'\.pdf$', caseSensitive: false), '')} (scan)', kind: 'pdf', abstract: (read.first['text'] as String).substring(0, (read.first['text'] as String).length < 400 ? (read.first['text'] as String).length : 400), passages: read));
+          s.changed();
+          if (mounted) toast(context, 'Read ${read.length} scanned pages');
+        }
       } else {
         nb.sources.add(Paper(id: newId('pdf'), title: file.name.replaceAll(RegExp(r'\.pdf$', caseSensitive: false), ''), kind: 'pdf', abstract: text.substring(0, text.length < 400 ? text.length : 400), passages: pages));
         s.changed();

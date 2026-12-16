@@ -6,9 +6,10 @@ List<T> _list<T>(dynamic v, T Function(Map) f) => [for (final e in (v as List? ?
 
 /// A source: a paper from OpenAlex, or a note/text the user pasted.
 class Paper {
-  Paper({required this.id, required this.title, this.authors = const [], this.year, this.venue = '', this.abstract = '', this.url = '', this.doi = '', this.kind = 'paper', this.passages = const []});
+  Paper({required this.id, required this.title, this.authors = const [], this.year, this.venue = '', this.abstract = '', this.url = '', this.doi = '', this.kind = 'paper', this.passages = const [], this.vecs});
   final String id, title, venue, abstract, url, doi, kind;
   final List<Map<String, dynamic>> passages; // PDFs: [{page, text}]
+  List<List<int>>? vecs; // one small embedding (int8) per passage chunk, used for meaning-based search; null until indexed
   final List<String> authors;
   final int? year;
 
@@ -22,10 +23,11 @@ class Paper {
     return '$who (${year ?? 'n.d.'}). $title.${venue.isNotEmpty ? ' $venue.' : ''}${link.isNotEmpty ? ' $link' : ''}';
   }
 
-  Map<String, dynamic> toJson() => {'id': id, 'title': title, 'authors': authors, 'year': year, 'venue': venue, 'abstract': abstract, 'url': url, 'doi': doi, 'kind': kind, 'passages': passages};
+  Map<String, dynamic> toJson() => {'id': id, 'title': title, 'authors': authors, 'year': year, 'venue': venue, 'abstract': abstract, 'url': url, 'doi': doi, 'kind': kind, 'passages': passages, if (vecs != null) 'vecs': vecs};
   factory Paper.fromJson(Map j) => Paper(
         id: j['id'], title: j['title'], authors: List<String>.from(j['authors'] ?? []), year: j['year'], venue: j['venue'] ?? '',
-        abstract: j['abstract'] ?? '', url: j['url'] ?? '', doi: j['doi'] ?? '', kind: j['kind'] ?? 'paper', passages: [for (final x in (j['passages'] as List? ?? [])) Map<String, dynamic>.from(x)]);
+        abstract: j['abstract'] ?? '', url: j['url'] ?? '', doi: j['doi'] ?? '', kind: j['kind'] ?? 'paper', passages: [for (final x in (j['passages'] as List? ?? [])) Map<String, dynamic>.from(x)],
+        vecs: j['vecs'] == null ? null : [for (final v in (j['vecs'] as List)) List<int>.from(v)]);
 }
 
 class Stroke {

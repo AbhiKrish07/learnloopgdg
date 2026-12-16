@@ -1,0 +1,42 @@
+// Measures the Spotter on the evaluation set.
+//   GEMINI_API_KEY=your_key flutter test test/eval_test.dart
+// Targets from BETA_PLAN.md: at most 1 false flag on the 15 correct pages and at least 10 of the 15 slips caught.
+import 'dart:io';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:learnloop/src/models.dart';
+import 'package:learnloop/src/services.dart';
+import 'eval_pages.dart';
+
+void main() {
+  test('evaluation set is balanced and well formed', () {
+    expect(evalPages.where((p) => !p.wrong).length, 15);
+    expect(evalPages.where((p) => p.wrong).length, 15);
+    for (final p in evalPages.where((p) => p.wrong)) {
+      expect(p.text, contains(p.slip), reason: 'slip text must appear in the page: ${p.slip}');
+    }
+  });
+
+  final key = Platform.environment['GEMINI_API_KEY'] ?? '';
+  test('spotter false alarms and catches', () async {
+    final coach = Coach(Ai(AiConfig(key: key), light: true));
+    var falseFlags = 0, caught = 0, i = 0;
+    final report = StringBuffer();
+    for (final p in evalPages) {
+      final nb = Notebook(id: 'n${i++}', title: p.concept, concept: p.concept, pages: [NbPage(id: 'p', text: p.text)]);
+      final flags = await coach.spot(nb.pages.first, nb);
+      if (!p.wrong && flags.isNotEmpty) {
+        falseFlags++;
+        report.writeln('FALSE ALARM  [${p.concept}] ${p.text.replaceAll('\n', ' | ')}\n    -> ${flags.map((f) => f.message).join(' / ')}');
+      }
+      if (p.wrong) {
+        String n(String t) => t.replaceAll(RegExp(r'\s+'), '');
+        final hit = flags.any((f) => f.quote.isNotEmpty && (n(f.quote).contains(n(p.slip)) || n(p.slip).contains(n(f.quote))));
+        if (hit) { caught++; } else { report.writeln('MISSED       [${p.concept}] ${p.text.replaceAll('\n', ' | ')}'); }
+      }
+    }
+    // ignore: avoid_print
+    print('\n=== Spotter evaluation ===\nfalse alarms on correct pages: $falseFlags / 15 (target <= 1)\nslips caught: $caught / 15 (target >= 10)\n$report');
+    expect(falseFlags, lessThanOrEqualTo(1));
+    expect(caught, greaterThanOrEqualTo(10));
+  }, skip: key.isEmpty ? 'set GEMINI_API_KEY to run the evaluation' : null, timeout: const Timeout(Duration(minutes: 15)));
+}
