@@ -14,6 +14,7 @@ Notebook nb() => Notebook(id: 'n', title: 'Memory', sources: [
 
 void main() {
   courseTests();
+  budgetTests();
   test('expression evaluator', () {
     expect(Expr('2x+3').eval({'x': 4}), 11);
     expect(Expr('a*x^2').eval({'a': 2, 'x': 3}), 18);
@@ -48,7 +49,7 @@ void main() {
 
   test('spotter returns flags without fixing', () async {
     final page = NbPage(id: 'p', text: 'x = 2\n2x = 5');
-    final f = await Coach(fake({'flags': [{'line': 2, 'quote': '2x = 5', 'message': 'Check this step.', 'pattern': 'Arithmetic slip', 'concept': 'Algebra'}]})).spot(page, nb());
+    final f = await Coach(fake({'flags': [{'line': 2, 'quote': '2x = 5', 'message': 'Check this step.', 'pattern': 'Arithmetic slip', 'concept': 'Algebra', 'confidence': 0.9}, {'line': 1, 'quote': 'x = 2', 'message': 'Maybe odd.', 'confidence': 0.4}]})).spot(page, nb());
     expect(f.length, 1);
     expect(f.first.pattern, 'Arithmetic slip');
   });
@@ -80,5 +81,13 @@ void courseTests() {
     await lesson.fillLesson(items.first, 'Calculus');
     expect(items.first.questions.length, 3);
     expect(items.first.concept, 'A lesson.');
+  });
+}
+
+void budgetTests() {
+  test('low-confidence flags are dropped and the daily cap blocks requests', () async {
+    Ai.allowed = () => false;
+    expect(() => fake({'ok': true}).json('s', 'u'), throwsA(isA<AiException>()));
+    Ai.allowed = null;
   });
 }

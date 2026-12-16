@@ -96,7 +96,7 @@ class NbBtn extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final off = onTap == null || busy;
-    return Opacity(
+    return Semantics(button: true, enabled: !off, label: label.isEmpty ? 'Send' : label, excludeSemantics: true, child: Opacity(
       opacity: off ? .5 : 1,
       child: Container(
         decoration: BoxDecoration(
@@ -124,7 +124,7 @@ class NbBtn extends StatelessWidget {
           ),
         ),
       ),
-    );
+    ));
   }
 }
 
@@ -135,7 +135,7 @@ class NbChip extends StatelessWidget {
   final VoidCallback? onTap;
   final Color? fill;
   @override
-  Widget build(BuildContext context) => Container(
+  Widget build(BuildContext context) => Semantics(button: onTap != null, selected: on, label: label, excludeSemantics: true, child: Container(
         decoration: BoxDecoration(
           color: fill ?? (on ? C.ink : C.panel),
           borderRadius: BorderRadius.circular(99),
@@ -147,7 +147,7 @@ class NbChip extends StatelessWidget {
           clipBehavior: Clip.antiAlias,
           child: InkWell(onTap: onTap, child: Container(constraints: const BoxConstraints(minHeight: 40), padding: const EdgeInsets.symmetric(horizontal: 16), child: Row(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [Text(label, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: fill == null && on ? Colors.white : C.ink))]))),
         ),
-      );
+      ));
 }
 
 class Lb extends StatelessWidget {

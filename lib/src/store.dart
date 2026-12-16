@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'models.dart';
+import 'services.dart' show Ai;
 
 /// The seeded concept path, in learning order.
 const conceptPath = ['Functions', 'Derivatives', 'Composition', 'Chain rule', 'Computational graphs', 'Backpropagation', 'Gradient descent'];
@@ -13,6 +14,9 @@ class Store extends ChangeNotifier {
   Store(this._p, this._db, this.userId) {
     cfg = AiConfig(key: _p.getString('key')); // a key typed in Settings wins; otherwise GROQ_API_KEY from the build
     nudge = _p.getInt('nudge') ?? 1;
+    dailyCap = _p.getInt('dailyCap') ?? 150;
+    Ai.allowed = () => callsToday < dailyCap;
+    Ai.onCall = _countCall;
     palm = _p.getBool('palm') ?? false;
     consent = _p.getBool('consent') ?? false;
     for (final a in agentNames) { agents[a] = _p.getBool('agent_$a') ?? a != 'Recall'; }
@@ -30,6 +34,7 @@ class Store extends ChangeNotifier {
   static const agentNames = ['Spotter', 'Coach', 'Visualizer', 'Wonder', 'Recall', 'Sources'];
   late AiConfig cfg;
   late int nudge; // 0 quiet, 1 normal, 2 eager
+  late int dailyCap; // AI requests allowed per day, to keep usage and cost predictable
   late bool palm, consent;
   final Map<String, bool> agents = {};
   List<Notebook> notebooks = [];
@@ -44,13 +49,30 @@ class Store extends ChangeNotifier {
     notifyListeners();
   }
 
+  bool get onboarded => _p.getBool('onboarded:$userId') ?? false;
   bool get seenSetup => _p.getBool('seenSetup') ?? false;
   Future<void> markSetupSeen() => _p.setBool('seenSetup', true);
-  Duration get pause => Duration(milliseconds: const [5000, 2500, 1200][nudge]);
+  /// How long after the last edit the Spotter waits. Longer than a typing pause on purpose.
+  Duration get pause => Duration(milliseconds: const [12000, 6000, 3000][nudge]);
+  /// Minimum gap between automatic checks, whatever the pause.
+  static const minAutoGap = Duration(seconds: 25);
+  static const maxAutoPerPage = 8;
+
+  bool get underCap => callsToday < dailyCap;
+  String get _today => DateTime.now().toIso8601String().substring(0, 10);
+  int get callsToday => _p.getString('usageDay') == _today ? (_p.getInt('usageCalls') ?? 0) : 0;
+  void _countCall() {
+    final n = callsToday + 1;
+    _p.setString('usageDay', _today);
+    _p.setInt('usageCalls', n);
+    notifyListeners();
+  }
+  Future<void> setCap(int v) async { dailyCap = v; await _p.setInt('dailyCap', v); notifyListeners(); }
 
   Future<void> setPref(String k, Object v) async {
     if (k == 'nudge') { nudge = v as int; await _p.setInt(k, v); }
     if (k == 'palm') { palm = v as bool; await _p.setBool(k, v); }
+    if (k == 'onboarded') { await _p.setBool('onboarded:$userId', v as bool); }
     if (k == 'consent') { consent = v as bool; await _p.setBool(k, v); }
     if (k.startsWith('agent_')) { agents[k.substring(6)] = v as bool; await _p.setBool(k, v); }
     notifyListeners();

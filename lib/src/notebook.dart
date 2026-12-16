@@ -41,12 +41,32 @@ class _NotebookScreenState extends State<NotebookScreen> {
   @override
   void dispose() { _timer?.cancel(); super.dispose(); }
 
+  DateTime? _lastAuto;
+
   void _edited() {
     nb.updated = DateTime.now();
     s.changed();
     _timer?.cancel();
     if (!s.agents['Spotter']! || !s.cfg.ready || !s.consent) return;
-    _timer = Timer(s.pause, () => _spot());
+    _timer = Timer(s.pause, _auto);
+  }
+
+  /// Enough new writing since the last check to be worth a request?
+  bool _worthChecking(NbPage p) {
+    final before = p.lastText.split('\n').toSet();
+    final fresh = p.text.split('\n').where((l) => l.trim().isNotEmpty && !before.contains(l)).join().length;
+    return fresh >= 15 || p.strokes.length - p.lastStrokes >= 12;
+  }
+
+  /// Automatic checks are rationed: a quiet pause, a minimum gap, real new content, a per-page limit and the daily budget.
+  void _auto() {
+    final p = page;
+    if (checking || !s.underCap || p.autoChecks >= Store.maxAutoPerPage || !_worthChecking(p)) return;
+    final wait = _lastAuto == null ? Duration.zero : Store.minAutoGap - DateTime.now().difference(_lastAuto!);
+    if (wait > Duration.zero) { _timer = Timer(wait, _auto); return; }
+    _lastAuto = DateTime.now();
+    p.autoChecks++;
+    _spot();
   }
 
   int _hash(NbPage p) => Object.hash(p.text, p.strokes.length, p.strokes.isEmpty ? 0 : p.strokes.last.pts.length);
@@ -63,6 +83,8 @@ class _NotebookScreenState extends State<NotebookScreen> {
       if (p.strokes.isNotEmpty) img = await renderInk(p.strokes);
       final found = await Coach(Ai(s.cfg)).spot(p, nb, imagePng: img);
       p.checkedHash = _hash(p);
+      p.lastText = p.text;
+      p.lastStrokes = p.strokes.length;
       final known = p.flags.where((f) => f.status != 'open').map((f) => f.quote).toSet();
       p.flags.removeWhere((f) => f.status == 'open');
       var n = 0;

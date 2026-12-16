@@ -90,6 +90,8 @@ class NbPage {
   final List<Node> nodes;
   final List<List<String>> edges;
   int checkedHash; // content the Spotter last looked at
+  String lastText = ''; // what the Spotter last saw (not saved)
+  int lastStrokes = 0, autoChecks = 0;
   bool get isCanvas => template == 'canvas';
   bool get isTyped => template == 'typed';
   Map<String, dynamic> toJson() => {'id': id, 'tpl': template, 'text': text, 'strokes': strokes.map((s) => s.toJson()).toList(), 'flags': flags.map((f) => f.toJson()).toList(),
@@ -173,5 +175,7 @@ class AiConfig {
   String get url => 'https://generativelanguage.googleapis.com/v1beta/openai';
   String get modelName => const String.fromEnvironment('GEMINI_MODEL', defaultValue: 'gemini-2.5-flash');
   String get visionName => modelName;
+  /// A cheaper, faster model for the frequent jobs (page checks, hints, cards, formatting).
+  String get lightName => const String.fromEnvironment('GEMINI_LIGHT_MODEL', defaultValue: 'gemini-2.5-flash-lite');
   bool get ready => cleanKey.isNotEmpty;
 }

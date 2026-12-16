@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'errors.dart';
+import 'legal.dart';
 import 'services.dart';
 import 'store.dart';
 import 'theme.dart';
@@ -93,6 +96,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   const Lb('Writing and privacy'),
                   _toggle('Palm rejection', 'Ignore finger touches while drawing so only a stylus or mouse writes.', s.palm, (v) async { await s.setPref('palm', v); setState(() {}); }),
                   _toggle('Allow AI to read my work', 'Sends page text, PDF passages and handwriting images to Google Gemini when you use AI features.', s.consent, (v) async { await s.setPref('consent', v); setState(() {}); }),
+                ])),
+                const SizedBox(height: 18),
+                NbCard(shadow: false, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Lb('AI usage'),
+                  const SizedBox(height: 8),
+                  Text('${s.callsToday} of ${s.dailyCap} AI requests used today', style: const TextStyle(fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 4),
+                  const Text('The page checker only runs after a real pause on new writing, at most every 25 seconds and 8 times per page, and uses the lighter model. This daily limit covers everything.', style: TextStyle(color: C.mute, fontSize: 13, height: 1.4)),
+                  const SizedBox(height: 12),
+                  Seg<int>(options: const {50: '50', 150: '150', 400: '400'}, value: s.dailyCap, onChanged: (v) async { await s.setCap(v); setState(() {}); }),
+                ])),
+                const SizedBox(height: 18),
+                NbCard(shadow: false, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Lb('Help and diagnostics'),
+                  const SizedBox(height: 8),
+                  Text('${ErrorLog.entries.length} recorded errors on this device. Reports contain no notes, PDFs or keys.', style: const TextStyle(color: C.mute, height: 1.4)),
+                  const SizedBox(height: 12),
+                  Wrap(spacing: 12, runSpacing: 10, children: [
+                    NbBtn('Privacy and terms', primary: false, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PrivacyScreen()))),
+                    NbBtn('Copy report', primary: false, onTap: () { Clipboard.setData(ClipboardData(text: ErrorLog.report(app: 'beta', notebooks: s.notebooks.length, callsToday: s.callsToday))); toast(context, 'Report copied'); }),
+                    NbBtn('Clear errors', primary: false, onTap: () async { await ErrorLog.clear(); setState(() {}); }),
+                  ]),
                 ])),
                 const SizedBox(height: 18),
                 Wrap(spacing: 12, runSpacing: 10, children: [

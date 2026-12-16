@@ -182,13 +182,13 @@ class CoachOrb extends StatelessWidget {
   Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.center, children: [
         if (bubble.isNotEmpty)
           Flexible(child: Container(constraints: const BoxConstraints(maxWidth: 240), margin: const EdgeInsets.only(right: 12), padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10), decoration: BoxDecoration(color: C.panel, borderRadius: BorderRadius.circular(12), border: Border.all(color: C.ink, width: 2.5), boxShadow: const [BoxShadow(color: C.ink, offset: Offset(3, 3))]), child: Text(bubble, style: const TextStyle(fontSize: 14, height: 1.4)))),
-        GestureDetector(
+        Semantics(button: true, label: count > 0 ? 'Open coach, $count to check' : 'Open coach', excludeSemantics: true, child: GestureDetector(
           onTap: onTap,
           child: Stack(clipBehavior: Clip.none, children: [
             Container(width: 64, height: 64, decoration: BoxDecoration(color: C.accent, shape: BoxShape.circle, border: Border.all(color: C.ink, width: 2.5), boxShadow: const [BoxShadow(color: C.ink, offset: Offset(4, 4))]), child: const Icon(Icons.sentiment_satisfied_alt_rounded, size: 36, color: C.ink)),
             if (count > 0) Positioned(top: -4, right: -4, child: Container(width: 24, height: 24, alignment: Alignment.center, decoration: BoxDecoration(color: C.warn, shape: BoxShape.circle, border: Border.all(color: C.ink, width: 2)), child: Text('$count', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)))),
           ]),
-        ),
+        )),
       ]);
 }
 
