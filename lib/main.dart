@@ -7,6 +7,7 @@ import 'src/auth.dart';
 import 'src/cloud.dart';
 import 'src/models.dart';
 import 'src/errors.dart';
+import 'src/audio.dart';
 import 'src/legal.dart';
 import 'src/home.dart';
 import 'src/signin.dart';
@@ -17,6 +18,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Hive.initFlutter();
   final box = await Hive.openBox<String>('learnloop');
+  await AudioStore.init();
   ErrorLog.init(box);
   final prefs = await SharedPreferences.getInstance();
   loadPet(prefs);

@@ -1,7 +1,9 @@
 import 'dart:convert';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'auth.dart';
+import 'models.dart';
 import 'services.dart';
+import 'share.dart';
 
 /// Supabase project settings. The anon/publishable key is designed to be public; Row Level Security protects the data.
 /// Override with --dart-define=SUPABASE_URL=... --dart-define=SUPABASE_ANON_KEY=... or run local-only with --dart-define=LOCAL_ONLY=true.
@@ -72,5 +74,32 @@ class CloudSync {
     final uid = _db.auth.currentUser?.id;
     if (uid == null) return;
     await _db.from('user_data').upsert({'user_id': uid, 'data': jsonDecode(jsonEncode(data)), 'updated_at': at.toUtc().toIso8601String()});
+  }
+}
+
+/// Read-only share links. The owner publishes a snapshot; anyone with the code can open a copy.
+class CloudShare {
+  static bool get signedIn => !localOnly && _db.auth.currentUser != null;
+
+  /// Uploads (or updates) the snapshot and returns its share code.
+  static Future<String> publish(Notebook nb, Map<String, dynamic> data) async {
+    final body = jsonDecode(jsonEncode(data));
+    if (utf8.encode(jsonEncode(body)).length > maxShareBytes) throw 'This notebook is too large to share (over 3 MB). Remove big pictures or PDF pages and try again.';
+    final now = DateTime.now().toUtc().toIso8601String();
+    if (nb.shareId.isNotEmpty) {
+      final r = await _db.from('shared_notebooks').update({'title': nb.title, 'data': body, 'updated_at': now}).eq('id', nb.shareId).select('id');
+      if ((r as List).isNotEmpty) return nb.shareId;
+    }
+    final row = await _db.from('shared_notebooks').insert({'title': nb.title, 'data': body}).select('id').single();
+    return row['id'] as String;
+  }
+
+  static Future<void> unshare(String id) => _db.from('shared_notebooks').delete().eq('id', id);
+
+  /// Opens a shared snapshot as a new private notebook.
+  static Future<Notebook> open(String code) async {
+    final r = await _db.rpc('get_shared_notebook', params: {'p_id': code});
+    if (r == null) throw 'No shared notebook found for that code.';
+    return notebookFromShare(Map<String, dynamic>.from(r as Map));
   }
 }

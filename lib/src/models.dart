@@ -53,6 +53,17 @@ class TextBox {
   factory TextBox.fromJson(Map j) => TextBox(id: j['id'], x: (j['x'] as num).toDouble(), y: (j['y'] as num).toDouble(), w: (j['w'] as num? ?? 320).toDouble(), text: j['t'] ?? '', size: (j['s'] as num? ?? 26).toDouble(), color: j['c'] ?? 0xFF0B0B0B);
 }
 
+/// Details of a voice recording kept with a notebook. The sound itself stays on the device that made it (see audio.dart).
+class Recording {
+  Recording({required this.id, required this.title, required this.secs, DateTime? at}) : at = at ?? DateTime.now();
+  final String id;
+  String title;
+  final int secs;
+  final DateTime at;
+  Map<String, dynamic> toJson() => {'id': id, 't': title, 's': secs, 'at': at.toIso8601String()};
+  factory Recording.fromJson(Map j) => Recording(id: j['id'], title: j['t'] ?? 'Recording', secs: (j['s'] as num? ?? 0).toInt(), at: DateTime.tryParse(j['at'] ?? ''));
+}
+
 class Stroke {
   Stroke(this.tool, this.color, this.width, this.pts);
   final String tool; // pen | marker
@@ -153,8 +164,8 @@ class Msg {
 }
 
 class Notebook {
-  Notebook({required this.id, required this.title, this.subject = '', this.concept = '', this.color = 0, List<NbPage>? pages, List<Paper>? sources, List<Artifact>? artifacts, List<Msg>? chat, this.folder = '', this.favorite = false, DateTime? created, DateTime? updated})
-      : pages = pages ?? [NbPage(id: newId('pg'))], sources = sources ?? [], artifacts = artifacts ?? [], chat = chat ?? [], created = created ?? DateTime.now(), updated = updated ?? DateTime.now();
+  Notebook({required this.id, required this.title, this.subject = '', this.concept = '', this.color = 0, List<NbPage>? pages, List<Paper>? sources, List<Artifact>? artifacts, List<Msg>? chat, this.folder = '', this.shareId = '', this.favorite = false, List<Recording>? recordings, DateTime? created, DateTime? updated})
+      : pages = pages ?? [NbPage(id: newId('pg'))], sources = sources ?? [], artifacts = artifacts ?? [], chat = chat ?? [], recordings = recordings ?? [], created = created ?? DateTime.now(), updated = updated ?? DateTime.now();
   final String id;
   String title, subject, concept;
   int color;
@@ -162,16 +173,18 @@ class Notebook {
   final List<Paper> sources;
   final List<Artifact> artifacts;
   final List<Msg> chat;
+  final List<Recording> recordings;
   bool favorite;
   String folder; // '' = not in a folder
+  String shareId; // id of the online snapshot, '' = not shared
   final DateTime created;
   DateTime updated;
 
   String get noteText => pages.map((p) => p.allText).where((t) => t.isNotEmpty).join('\n\n');
   Map<String, dynamic> toJson() => {'id': id, 'title': title, 'subject': subject, 'concept': concept, 'color': color, 'pages': pages.map((p) => p.toJson()).toList(), 'sources': sources.map((s) => s.toJson()).toList(),
-        'artifacts': artifacts.map((a) => a.toJson()).toList(), 'chat': chat.map((m) => m.toJson()).toList(), 'fav': favorite, 'folder': folder, 'created': created.toIso8601String(), 'updated': updated.toIso8601String()};
+        'artifacts': artifacts.map((a) => a.toJson()).toList(), 'chat': chat.map((m) => m.toJson()).toList(), 'fav': favorite, 'folder': folder, if (shareId.isNotEmpty) 'sh': shareId, if (recordings.isNotEmpty) 'rec': recordings.map((r) => r.toJson()).toList(), 'created': created.toIso8601String(), 'updated': updated.toIso8601String()};
   factory Notebook.fromJson(Map j) => Notebook(id: j['id'], title: j['title'], subject: j['subject'] ?? '', concept: j['concept'] ?? '', color: j['color'] ?? 0, pages: _list(j['pages'], NbPage.fromJson), sources: _list(j['sources'], Paper.fromJson),
-        artifacts: _list(j['artifacts'], Artifact.fromJson), chat: _list(j['chat'], Msg.fromJson), favorite: j['fav'] ?? false, folder: j['folder'] ?? '', created: DateTime.tryParse(j['created'] ?? ''), updated: DateTime.tryParse(j['updated'] ?? ''));
+        artifacts: _list(j['artifacts'], Artifact.fromJson), chat: _list(j['chat'], Msg.fromJson), favorite: j['fav'] ?? false, folder: j['folder'] ?? '', shareId: j['sh'] ?? '', recordings: _list(j['rec'], Recording.fromJson), created: DateTime.tryParse(j['created'] ?? ''), updated: DateTime.tryParse(j['updated'] ?? ''));
 }
 
 /// One thing the learner proved or slipped on. Mastery is derived from these, never from time spent.

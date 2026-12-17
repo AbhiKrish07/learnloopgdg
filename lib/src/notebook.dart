@@ -5,7 +5,10 @@ import 'dart:ui' as ui;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'audio.dart';
 import 'canvas_page.dart';
+import 'cloud.dart';
+import 'share.dart';
 import 'coach.dart';
 import 'gate.dart';
 import 'models.dart';
@@ -399,20 +402,24 @@ class _NotebookScreenState extends State<NotebookScreen> {
     }
 
     Widget ic(IconData i, String tip, VoidCallback? f) => IconButton(tooltip: tip, onPressed: f, icon: Icon(i), visualDensity: VisualDensity.compact);
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
+    // Wraps onto a second line when the screen is narrow, so every button stays reachable without sideways scrolling.
+    return Padding(
       padding: EdgeInsets.fromLTRB(narrow ? 10 : 16, 8, 12, 2),
-      child: Row(children: [
+      child: Wrap(crossAxisAlignment: WrapCrossAlignment.center, runSpacing: 4, children: [
         for (final id in _toolIcons.keys) t(id),
         Container(width: 2, height: 28, margin: const EdgeInsets.symmetric(horizontal: 6), color: C.ink.withValues(alpha: .2)),
         // Quick colour dots for the drawing tools.
         if (const {'pen', 'marker', 'shape'}.contains(tool))
           for (final c in penColors.take(5)) GestureDetector(onTap: () => setState(() => color = c), child: Container(width: 26, height: 26, margin: const EdgeInsets.only(right: 7), decoration: BoxDecoration(color: Color(c), shape: BoxShape.circle, border: Border.all(color: C.ink, width: color == c ? 4 : 2)))),
+        Row(mainAxisSize: MainAxisSize.min, children: [
         ic(Icons.undo_rounded, 'Undo', st?.canUndo == true ? () { st!.undo(); setState(() {}); } : null),
         ic(Icons.redo_rounded, 'Redo', st?.canRedo == true ? () { st!.redo(); setState(() {}); } : null),
+        ]),
+        Row(mainAxisSize: MainAxisSize.min, children: [
         ic(Icons.remove_rounded, 'Zoom out', () => _zoomBy(1 / 1.2)),
         GestureDetector(onTap: () => setState(() => zoom = 1), child: SizedBox(width: 44, child: Text('${(zoom * 100).round()}%', textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)))),
         ic(Icons.add_rounded, 'Zoom in', () => _zoomBy(1.2)),
+        ]),
         ic(Icons.straighten_rounded, ruler ? 'Ruler on: pen draws straight lines' : 'Ruler', () { setState(() => ruler = !ruler); toast(context, ruler ? 'Ruler on: the pen and highlighter draw straight lines at neat angles.' : 'Ruler off'); }),
         ic(Icons.emoji_emotions_outlined, 'Stickers', _stickers),
         ic(Icons.add_photo_alternate_outlined, 'Add picture', _addPicture),
@@ -427,6 +434,8 @@ class _NotebookScreenState extends State<NotebookScreen> {
           onSelected: (v) {
             switch (v) {
               case 'ocr': _transcribe();
+              case 'share': _share();
+              case 'record': _recordings();
               case 'annotate': _annotatePdf();
               case 'pdf': _exportPdf();
               case 'md': _export();
@@ -436,6 +445,8 @@ class _NotebookScreenState extends State<NotebookScreen> {
           itemBuilder: (_) => const [
             PopupMenuItem(value: 'paper', child: Text('Paper and template')),
             PopupMenuItem(value: 'ocr', child: Text('Handwriting to text')),
+            PopupMenuItem(value: 'share', child: Text('Share (read-only copy)')),
+            PopupMenuItem(value: 'record', child: Text('Voice recordings')),
             PopupMenuItem(value: 'annotate', child: Text('Annotate a PDF')),
             PopupMenuItem(value: 'pdf', child: Text('Export as PDF')),
             PopupMenuItem(value: 'md', child: Text('Copy as Markdown')),
@@ -475,6 +486,44 @@ class _NotebookScreenState extends State<NotebookScreen> {
             ]),
           ]),
         ),
+      );
+
+  Future<void> _share() async {
+    if (!CloudShare.signedIn) { toast(context, 'Sign in with an account to share. Guest mode is offline only.'); return; }
+    String code;
+    try {
+      code = await CloudShare.publish(nb, shareData(nb));
+    } catch (e) {
+      if (mounted) toast(context, e is String ? e : 'Could not share. Check your connection and try again.', error: true);
+      return;
+    }
+    nb.shareId = code;
+    s.changed();
+    if (!mounted) return;
+    final stop = await showDialog<bool>(context: context, builder: (c) => AlertDialog(
+      title: Text('Share code', style: serif(24)),
+      content: SizedBox(width: 400, child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('Anyone with this code can open their own read-only copy of this notebook as it is now. Voice recordings are not included. Share again to update the copy; stop sharing to turn the code off.', style: TextStyle(height: 1.4)),
+        const SizedBox(height: 12),
+        Container(padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: C.bg, borderRadius: BorderRadius.circular(10), border: Border.all(color: C.ink, width: 2)), child: SelectableText(code, style: const TextStyle(fontWeight: FontWeight.w700))),
+      ])),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('Stop sharing')),
+        TextButton(onPressed: () { Clipboard.setData(ClipboardData(text: code)); toast(c, 'Code copied'); }, child: const Text('Copy code')),
+        TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Done')),
+      ],
+    ));
+    if (stop == true) {
+      try { await CloudShare.unshare(code); nb.shareId = ''; s.changed(); if (mounted) toast(context, 'Sharing stopped. The code no longer works.'); } catch (_) { if (mounted) toast(context, 'Could not stop sharing. Try again.', error: true); }
+    }
+  }
+
+  void _recordings() => showModalBottomSheet(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: C.panel,
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20)), side: BorderSide(color: C.ink, width: 2.5)),
+        builder: (ctx) => _RecordingsSheet(nb: nb, onChanged: () { s.changed(); if (mounted) setState(() {}); }),
       );
 
   Future<void> _annotatePdf() async {
@@ -675,5 +724,116 @@ class _NotebookScreenState extends State<NotebookScreen> {
     } catch (_) {
       if (mounted) toast(context, 'Could not make the PDF.', error: true);
     }
+  }
+}
+
+/// Record, replay and delete voice notes for a notebook. Sound stays on this device; only the list (title, length) is saved with the notebook.
+class _RecordingsSheet extends StatefulWidget {
+  const _RecordingsSheet({required this.nb, required this.onChanged});
+  final Notebook nb;
+  final VoidCallback onChanged;
+  @override
+  State<_RecordingsSheet> createState() => _RecordingsSheetState();
+}
+
+class _RecordingsSheetState extends State<_RecordingsSheet> {
+  VoiceRecorder? rec;
+  final player = VoicePlayer();
+  Timer? tick;
+  String? playing;
+  int secs = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    player.done.listen((_) { if (mounted) setState(() => playing = null); });
+  }
+
+  @override
+  void dispose() { tick?.cancel(); rec?.dispose(); player.dispose(); super.dispose(); }
+
+  Future<void> _start() async {
+    final r = VoiceRecorder();
+    bool ok;
+    try { ok = await r.start(); } catch (_) { ok = false; }
+    if (!ok) { await r.dispose(); if (mounted) toast(context, 'Microphone not available. Allow microphone access for LearnLoop in your device settings.', error: true); return; }
+    await player.stop();
+    setState(() { rec = r; secs = 0; playing = null; });
+    tick = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (rec == null) return;
+      setState(() => secs = rec!.seconds);
+      if (secs >= maxRecordingSecs) _stop();
+    });
+  }
+
+  Future<void> _stop() async {
+    final r = rec;
+    if (r == null) return;
+    tick?.cancel();
+    final wav = await r.stop();
+    await r.dispose();
+    setState(() => rec = null);
+    final len = wavSeconds(wav);
+    if (len < 1) { if (mounted) toast(context, 'That was too short to keep.'); return; }
+    final id = newId('rc');
+    await AudioStore.put(id, wav);
+    final n = widget.nb.recordings.length + 1;
+    widget.nb.recordings.insert(0, Recording(id: id, title: 'Recording $n', secs: len));
+    widget.onChanged();
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _play(Recording r) async {
+    if (playing == r.id) { await player.stop(); setState(() => playing = null); return; }
+    final wav = AudioStore.get(r.id);
+    if (wav == null) { toast(context, 'This recording is on another device. Sound is not synced.'); return; }
+    await player.play(wav);
+    setState(() => playing = r.id);
+  }
+
+  Future<void> _delete(Recording r) async {
+    if (playing == r.id) await player.stop();
+    await AudioStore.remove(r.id);
+    widget.nb.recordings.remove(r);
+    widget.onChanged();
+    if (mounted) setState(() => playing = null);
+  }
+
+  String _t(int s) => '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}';
+
+  @override
+  Widget build(BuildContext context) {
+    final list = widget.nb.recordings;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(24, 22, 24, MediaQuery.viewInsetsOf(context).bottom + 24),
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('Voice recordings', style: serif(26)),
+        const SizedBox(height: 4),
+        const Text('Record a lecture or your own explanation. Sound stays on this device and is not uploaded or synced. Up to 5 minutes each.', style: TextStyle(fontSize: 13)),
+        const SizedBox(height: 14),
+        Row(children: [
+          NbBtn(rec == null ? 'Record' : 'Stop and save', onTap: rec == null ? _start : _stop),
+          const SizedBox(width: 14),
+          if (rec != null) Row(children: [Container(width: 12, height: 12, decoration: const BoxDecoration(color: C.marker, shape: BoxShape.circle)), const SizedBox(width: 8), Text(_t(secs), style: const TextStyle(fontWeight: FontWeight.w800))]),
+        ]),
+        const SizedBox(height: 14),
+        if (list.isEmpty) const Text('No recordings yet.'),
+        Flexible(
+          child: ListView(shrinkWrap: true, children: [
+            for (final r in list)
+              Container(
+                margin: const EdgeInsets.only(bottom: 8),
+                decoration: BoxDecoration(color: C.bg, borderRadius: BorderRadius.circular(12), border: Border.all(color: C.ink, width: 2)),
+                child: ListTile(
+                  title: Text(r.title, style: const TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: Text('${_t(r.secs)}${AudioStore.has(r.id) ? '' : ' · on another device'}'),
+                  leading: IconButton(tooltip: playing == r.id ? 'Stop' : 'Play', icon: Icon(playing == r.id ? Icons.stop_circle_outlined : Icons.play_circle_outline_rounded, size: 30), onPressed: () => _play(r)),
+                  trailing: IconButton(tooltip: 'Delete recording', icon: const Icon(Icons.delete_outline_rounded), onPressed: () => _delete(r)),
+                ),
+              ),
+          ]),
+        ),
+      ]),
+    );
   }
 }

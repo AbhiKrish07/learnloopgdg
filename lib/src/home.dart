@@ -3,12 +3,14 @@ import 'package:file_picker/file_picker.dart';
 import 'dart:convert';
 import 'auth.dart';
 import 'buddy.dart';
+import 'cloud.dart';
 import 'coach.dart';
 import 'gate.dart';
 import 'models.dart';
 import 'notebook.dart';
 import 'path.dart';
 import 'services.dart';
+import 'share.dart';
 import 'settings.dart';
 import 'store.dart';
 import 'theme.dart';
@@ -179,6 +181,27 @@ class _LibraryState extends State<Library> {
     if (ok == true && t.text.trim().isNotEmpty) { nb.title = t.text.trim(); s.changed(); }
   }
 
+  Future<void> _openShared(BuildContext context) async {
+    if (!CloudShare.signedIn) { toast(context, 'Sign in with an account to open shared notebooks. Guest mode is offline only.'); return; }
+    final t = TextEditingController();
+    final ok = await showDialog<bool>(context: context, builder: (c) => AlertDialog(
+      title: Text('Open a shared notebook', style: serif(24)),
+      content: SizedBox(width: 380, child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [const Text('Paste the share code someone sent you. You get your own copy; it does not change theirs.'), const SizedBox(height: 10), NbField(controller: t, autofocus: true, hint: 'Share code')])),
+      actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')), NbBtn('Open', small: true, onTap: () => Navigator.pop(c, true))],
+    ));
+    if (ok != true || !context.mounted) return;
+    final code = parseShareCode(t.text);
+    if (code == null) { toast(context, 'That does not look like a share code.', error: true); return; }
+    try {
+      final nb = await CloudShare.open(code);
+      s.notebooks.insert(0, nb);
+      s.changed();
+      if (context.mounted) Navigator.push(context, MaterialPageRoute(builder: (_) => NotebookScreen(s, nb)));
+    } catch (e) {
+      if (context.mounted) toast(context, e is String ? e : 'Could not open that notebook. Check the code and your connection.', error: true);
+    }
+  }
+
   Future<void> _new(BuildContext context) async {
     final t = TextEditingController(), sub = TextEditingController();
     final ok = await showDialog<bool>(context: context, builder: (c) => AlertDialog(
@@ -197,7 +220,7 @@ class _LibraryState extends State<Library> {
   Widget build(BuildContext context) => SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Centered(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [Expanded(child: Text('Library', style: h1(38))), NbBtn('New notebook', icon: Icons.add_rounded, onTap: () => _new(context))]),
+          Row(children: [Expanded(child: Text('Library', style: h1(38))), if (!localOnly) ...[NbBtn('Open shared', icon: Icons.link_rounded, primary: false, onTap: () => _openShared(context)), const SizedBox(width: 10)], NbBtn('New notebook', icon: Icons.add_rounded, onTap: () => _new(context))]),
           const SizedBox(height: 14),
           if (s.notebooks.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 16), child: NbField(controller: find, hint: 'Search all notebooks', onChanged: (_) => setState(() {}), suffix: find.text.isEmpty ? const Icon(Icons.search_rounded) : IconButton(icon: const Icon(Icons.close_rounded), onPressed: () { find.clear(); setState(() {}); }))),
           if (s.notebooks.isNotEmpty || s.folders.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 16), child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: [
