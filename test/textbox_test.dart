@@ -79,4 +79,29 @@ void main() {
     expect(tall.height, 1100);
     expect(tall.left, greaterThan(0));
   });
+
+  testWidgets('ruler makes the pen draw a straight line at a neat angle', (t) async {
+    final (_, pg) = await mount(t, 'pen', ruler: true, snap: false);
+    await drag(t, [const Offset(100, 100), const Offset(180, 112), const Offset(300, 118), const Offset(400, 135)]);
+    expect(pg.strokes.length, 1);
+    final pts = pg.strokes.single.pts;
+    expect(pts.length, 4); // a single straight segment
+    expect((pts[3] - pts[1]).abs(), lessThan(1)); // 15 degree steps: a shallow drag snaps to flat
+  });
+
+  test('ruler end snaps to 15 degrees and keeps length', () {
+    final e = rulerEnd(Offset.zero, const Offset(100, 20));
+    expect(e[1], closeTo(100 * 0.2588 * 1.0, 5)); // about 15 degrees
+    expect(Offset(e[0], e[1]).distance, closeTo(const Offset(100, 20).distance, .1));
+  });
+
+  testWidgets('a sticker is added as a movable text box and can be undone', (t) async {
+    final (key, pg) = await mount(t, 'box');
+    key.currentState!.addSticker('⭐');
+    expect(pg.boxes.single.text, '⭐');
+    expect(pg.boxes.single.size, greaterThan(40));
+    expect(String.fromCharCodes(exportPdf(Notebook(id: 'n', title: 'T', pages: [pg])).take(5)), '%PDF-'); // emoji do not break export
+    key.currentState!.undo();
+    expect(pg.boxes, isEmpty);
+  });
 }

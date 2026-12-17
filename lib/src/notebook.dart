@@ -35,7 +35,7 @@ class _NotebookScreenState extends State<NotebookScreen> {
   Notebook get nb => widget.nb;
   int pageIx = 0, tab = 0;
   String tool = 'pen', penType = 'pen', eraserMode = 'stroke', shape = 'line', selection = '', bubble = '', status = 'Idle';
-  bool snap = true, lock = false;
+  bool snap = true, lock = false, ruler = false;
   double zoom = 1;
   int color = penColors[0];
   double width = 3;
@@ -272,7 +272,7 @@ class _NotebookScreenState extends State<NotebookScreen> {
                       width: pw,
                       child: Column(children: [
                         PageSheet(
-                          key: sheet, page: p, tool: tool, penType: penType, eraserMode: eraserMode, shape: shape, snap: snap, zoom: zoom,
+                          key: sheet, page: p, tool: tool, penType: penType, eraserMode: eraserMode, shape: shape, snap: snap, ruler: ruler, zoom: zoom,
                           color: color, width: width, palm: s.palm, onEdit: _edited, onFlag: _flag,
                           onSelect: (t) { if (t != selection) setState(() => selection = t); },
                           onZoom: (z) => setState(() => zoom = z),
@@ -413,6 +413,8 @@ class _NotebookScreenState extends State<NotebookScreen> {
         ic(Icons.remove_rounded, 'Zoom out', () => _zoomBy(1 / 1.2)),
         GestureDetector(onTap: () => setState(() => zoom = 1), child: SizedBox(width: 44, child: Text('${(zoom * 100).round()}%', textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)))),
         ic(Icons.add_rounded, 'Zoom in', () => _zoomBy(1.2)),
+        ic(Icons.straighten_rounded, ruler ? 'Ruler on: pen draws straight lines' : 'Ruler', () { setState(() => ruler = !ruler); toast(context, ruler ? 'Ruler on: the pen and highlighter draw straight lines at neat angles.' : 'Ruler off'); }),
+        ic(Icons.emoji_emotions_outlined, 'Stickers', _stickers),
         ic(Icons.add_photo_alternate_outlined, 'Add picture', _addPicture),
         ic(Icons.view_carousel_outlined, 'Pages', _pagesSheet),
         ic(Icons.search_rounded, 'Search this notebook', _searchSheet),
@@ -444,6 +446,36 @@ class _NotebookScreenState extends State<NotebookScreen> {
   }
 
   // ───────────────────────── pictures, paper, pages ─────────────────────────
+
+  static const _stickerSet = ['⭐', '✅', '❌', '❓', '❗', '💡', '📌', '⚠️', '❤️', '🎯', '🔥', '👍', '📖', '✏️', '🧠', '⏰'];
+
+  void _stickers() => showModalBottomSheet(
+        context: context,
+        backgroundColor: C.panel,
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20)), side: BorderSide(color: C.ink, width: 2.5)),
+        builder: (ctx) => Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Stickers', style: serif(26)),
+            const SizedBox(height: 4),
+            const Text('Tap one to put it on the page, then drag it where you want it.', style: TextStyle(fontSize: 13)),
+            const SizedBox(height: 14),
+            Wrap(spacing: 10, runSpacing: 10, children: [
+              for (final e in _stickerSet)
+                GestureDetector(
+                  onTap: () async {
+                    Navigator.pop(ctx);
+                    if (page.isCanvas) { toast(context, 'Stickers go on writing pages, not canvas pages.'); return; }
+                    setState(() => tool = 'box');
+                    await Future.delayed(const Duration(milliseconds: 50));
+                    sheet.currentState?.addSticker(e);
+                  },
+                  child: Container(width: 56, height: 56, alignment: Alignment.center, decoration: BoxDecoration(color: C.bg, borderRadius: BorderRadius.circular(12), border: Border.all(color: C.ink, width: 2)), child: Text(e, style: const TextStyle(fontSize: 28))),
+                ),
+            ]),
+          ]),
+        ),
+      );
 
   Future<void> _annotatePdf() async {
     final f = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: ['pdf'], withData: true);

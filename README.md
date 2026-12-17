@@ -51,3 +51,9 @@ Not built yet (compared with GoodNotes): annotating imported PDFs, text boxes yo
 - **Text box tool.** Tap anywhere on a page to place a box and type in it; drag a box to move it; tap it to edit, resize (size and width sliders), recolour or delete. Boxes are part of undo, are searched, are read by the Coach, show in page thumbnails and are included in PDF export.
 - **Annotate a PDF** (notebook ⋯ menu). Each PDF page (the first 40) is rendered on this device and becomes a notebook page with the PDF as a locked picture behind your ink, so the pen, highlighter, shapes, eraser and text boxes all work on top of it. The lasso ignores the locked background. Export as PDF includes the page and your marks.
 - **Limits.** Marks are drawn on a picture of the PDF page, not written into the original file, so the PDF text is not selectable and the file size grows (about 100 to 300 KB per page). Annotated notebooks are large to sync. Text boxes do not support rotation, bold or lists. Rendering was checked in a desktop browser with a two-page sample; it has not been tried on the iPad simulator or with large scanned PDFs.
+
+## Ruler and stickers
+
+- **Ruler** (toolbar). While on, the pen and highlighter draw straight lines from where you press to where you lift, rounded to the nearest 15 degrees. Tap it again to turn it off.
+- **Stickers** (toolbar). 16 emoji stickers (star, tick, light bulb and so on). Each is placed as a large text box you can drag, edit or delete. Emoji cannot be written with the PDF font used for export, so stickers are left out of exported PDFs.
+- **Still not built:** audio recording, shared notebooks, handwriting-to-shape beyond lines, circles and rectangles, rotation of text boxes, Apple Pencil pressure and tilt.

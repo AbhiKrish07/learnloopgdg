@@ -5,12 +5,12 @@ import 'package:learnloop/src/models.dart';
 import 'package:learnloop/src/page_sheet.dart';
 import 'package:learnloop/src/pdf_export.dart';
 
-Future<(GlobalKey<PageSheetState>, NbPage)> mount(WidgetTester t, String tool, {String eraser = 'stroke', String shape = 'line', String penType = 'pen', bool snap = true, NbPage? page}) async {
+Future<(GlobalKey<PageSheetState>, NbPage)> mount(WidgetTester t, String tool, {bool ruler = false, String eraser = 'stroke', String shape = 'line', String penType = 'pen', bool snap = true, NbPage? page}) async {
   final key = GlobalKey<PageSheetState>();
   final pg = page ?? NbPage(id: 'p');
   await t.binding.setSurfaceSize(const Size(900, 1300));
   await t.pumpWidget(MaterialApp(home: Scaffold(body: SingleChildScrollView(child: SizedBox(width: 800, child: PageSheet(
-    key: key, page: pg, tool: tool, penType: penType, eraserMode: eraser, shape: shape, snap: snap, color: 0xFF000000, width: 3, palm: false,
+    key: key, page: pg, tool: tool, penType: penType, eraserMode: eraser, shape: shape, snap: snap, ruler: ruler, color: 0xFF000000, width: 3, palm: false,
     onEdit: () {}, onFlag: (_) {}, onSelect: (_) {},
   ))))));
   return (key, pg);

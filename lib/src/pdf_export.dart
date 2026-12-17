@@ -26,7 +26,7 @@ Uint8List exportPdf(Notebook nb) {
         g.drawString(text, PdfStandardFont(PdfFontFamily.helvetica, 20), brush: PdfSolidBrush(PdfColor(11, 11, 11)), bounds: const Rect.fromLTWH(48, 28, pageW - 96, pageH - 56));
       }
       for (final b in p.boxes) {
-        final t = _latin(b.text);
+        final t = b.text.replaceAll(RegExp(r'[^\x09\x0A\x0D\x20-\x7E\xA0-\xFF]'), ''); // stickers (emoji) cannot be written with the built-in font, so they are left out of the PDF
         if (t.trim().isEmpty) continue;
         final c = Color(b.color);
         g.drawString(t, PdfStandardFont(PdfFontFamily.helvetica, b.size * .8), brush: PdfSolidBrush(PdfColor((c.r * 255).round(), (c.g * 255).round(), (c.b * 255).round())), bounds: Rect.fromLTWH(b.x, b.y, b.w, pageH - b.y));

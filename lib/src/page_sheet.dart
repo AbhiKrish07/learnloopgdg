@@ -66,6 +66,16 @@ bool _inPoly(List<Offset> poly, Offset p) {
 }
 
 /// Points of a shape dragged from [a] to [b].
+/// Snaps the line from [a] to [b] to the nearest 15 degrees, keeping its length.
+List<double> rulerEnd(Offset a, Offset b) {
+  final d = b - a;
+  if (d.distance < 1) return [b.dx, b.dy];
+  const step = math.pi / 12;
+  final ang = (d.direction / step).round() * step;
+  final e = a + Offset.fromDirection(ang, d.distance);
+  return [e.dx, e.dy];
+}
+
 List<double> shapePoints(String type, Offset a, Offset b) {
   final l = math.min(a.dx, b.dx), r = math.max(a.dx, b.dx), t = math.min(a.dy, b.dy), bt = math.max(a.dy, b.dy);
   List<double> poly(List<Offset> o) => [for (final p in o) ...[p.dx, p.dy]];
@@ -301,11 +311,12 @@ class _Snap {
 class PageSheet extends StatefulWidget {
   const PageSheet({
     super.key, required this.page, required this.tool, required this.color, required this.width, required this.palm, required this.onEdit, required this.onFlag, required this.onSelect,
-    this.penType = 'pen', this.eraserMode = 'stroke', this.shape = 'line', this.snap = true, this.zoom = 1, this.onZoom, this.onDrawing,
+    this.penType = 'pen', this.eraserMode = 'stroke', this.shape = 'line', this.snap = true, this.ruler = false, this.zoom = 1, this.onZoom, this.onDrawing,
   });
   final NbPage page;
   final String tool; // pen marker eraser lasso shape laser hand text
   final String penType, eraserMode, shape; // pen|fountain|pencil, stroke|pixel, line|arrow|rect|ellipse|triangle
+  final bool ruler; // pen and highlighter draw straight lines at 15 degree steps
   final bool snap; // hold at the end of a stroke to turn it into a clean line or shape
   final double zoom;
   final int color;
@@ -527,6 +538,11 @@ class PageSheetState extends State<PageSheet> {
         _mode = 'shape';
         live = Stroke(widget.penType == 'pencil' ? 'pencil' : 'pen', widget.color, widget.width, [pos.dx, pos.dy, pos.dx, pos.dy]);
       default:
+        if (widget.ruler && (widget.tool == 'pen' || widget.tool == 'marker')) {
+          _mode = 'ruler';
+          live = Stroke(widget.tool == 'marker' ? 'marker' : widget.penType, widget.color, widget.width, [pos.dx, pos.dy, pos.dx, pos.dy]);
+          break;
+        }
         _mode = 'draw';
         live = Stroke(widget.tool == 'marker' ? 'marker' : widget.penType, widget.color, widget.width, [pos.dx, pos.dy]);
     }
@@ -562,6 +578,8 @@ class PageSheetState extends State<PageSheet> {
         laser.add((pos, DateTime.now().millisecondsSinceEpoch));
       case 'shape':
         live = Stroke(live!.tool, live!.color, live!.width, shapePoints(widget.shape, _start, pos));
+      case 'ruler':
+        live = Stroke(live!.tool, live!.color, live!.width, [_start.dx, _start.dy, ..._rulerEnd(_start, pos)]);
       case 'box':
         if (!_boxMoved && (pos - _start).distance > 8) { _boxMoved = true; if (_boxHit != null) _snapshot(); }
         if (_boxMoved && _boxHit != null) { _boxHit!.x += pos.dx - _prev.dx; _boxHit!.y += pos.dy - _prev.dy; }
@@ -576,6 +594,17 @@ class PageSheetState extends State<PageSheet> {
     }
     _prev = pos;
     setState(() {});
+  }
+
+  /// End of a ruler line: the pointer position, with the angle rounded to the nearest 15 degrees.
+  List<double> _rulerEnd(Offset a, Offset b) => rulerEnd(a, b);
+
+  /// Puts a sticker (a big emoji text box) in the middle of the visible part of the page.
+  void addSticker(String e) {
+    _snapshot();
+    pg.boxes.add(TextBox(id: newId('tb'), x: 300, y: 380 + (pg.boxes.length % 5) * 30, w: 140, text: e, size: 64));
+    setState(() {});
+    widget.onEdit();
   }
 
   void _translate(Offset d) {
@@ -610,7 +639,7 @@ class PageSheetState extends State<PageSheet> {
           }
           pg.strokes.add(live!);
         }
-      case 'shape':
+      case 'shape' || 'ruler':
         if (live != null && strokeBounds(live!).size.longestSide > 6) { _snapshot(); pg.strokes.add(live!); }
       case 'lasso':
         _finishLasso();
@@ -622,7 +651,7 @@ class PageSheetState extends State<PageSheet> {
       case 'move' || 'scale':
         break;
     }
-    final edited = _mode == 'draw' || (_mode == 'box' && _boxMoved) || _mode == 'shape' || _mode == 'erase' || _mode == 'move' || _mode == 'scale';
+    final edited = _mode == 'draw' || (_mode == 'box' && _boxMoved) || _mode == 'shape' || _mode == 'ruler' || _mode == 'erase' || _mode == 'move' || _mode == 'scale';
     _mode = _mode == 'laser' ? 'laser' : '';
     if (_mode == 'laser') _mode = '';
     live = null;
