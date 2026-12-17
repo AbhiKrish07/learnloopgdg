@@ -11,6 +11,7 @@ import 'gate.dart';
 import 'models.dart';
 import 'page_sheet.dart';
 import 'pdf_export.dart';
+import 'pdf_import.dart';
 import 'services.dart';
 import 'sim.dart';
 import 'store.dart';
@@ -142,7 +143,7 @@ class _NotebookScreenState extends State<NotebookScreen> {
     for (var i = 0; i < nb.pages.length; i++) {
       final p = nb.pages[i];
       b.writeln('\n## Page ${i + 1}\n');
-      b.writeln(p.text.trim().isEmpty ? '(handwriting only)' : p.text.trim());
+      b.writeln(p.allText.isEmpty ? '(handwriting only)' : p.allText);
       for (final f in p.flags) { b.writeln('\n> ${f.status == 'open' ? 'To check' : f.status}: ${f.message}'); }
     }
     for (final a in nb.artifacts) {
@@ -312,6 +313,7 @@ class _NotebookScreenState extends State<NotebookScreen> {
     'lasso': (Icons.highlight_alt_rounded, 'Select'),
     'shape': (Icons.category_outlined, 'Shapes'),
     'text': (Icons.text_fields_rounded, 'Type'),
+    'box': (Icons.text_snippet_outlined, 'Text box'),
     'hand': (Icons.pan_tool_alt_outlined, 'Move page'),
     'laser': (Icons.adjust_rounded, 'Laser pointer'),
   };
@@ -423,6 +425,7 @@ class _NotebookScreenState extends State<NotebookScreen> {
           onSelected: (v) {
             switch (v) {
               case 'ocr': _transcribe();
+              case 'annotate': _annotatePdf();
               case 'pdf': _exportPdf();
               case 'md': _export();
               case 'paper': _paperSheet();
@@ -431,6 +434,7 @@ class _NotebookScreenState extends State<NotebookScreen> {
           itemBuilder: (_) => const [
             PopupMenuItem(value: 'paper', child: Text('Paper and template')),
             PopupMenuItem(value: 'ocr', child: Text('Handwriting to text')),
+            PopupMenuItem(value: 'annotate', child: Text('Annotate a PDF')),
             PopupMenuItem(value: 'pdf', child: Text('Export as PDF')),
             PopupMenuItem(value: 'md', child: Text('Copy as Markdown')),
           ],
@@ -440,6 +444,29 @@ class _NotebookScreenState extends State<NotebookScreen> {
   }
 
   // ───────────────────────── pictures, paper, pages ─────────────────────────
+
+  Future<void> _annotatePdf() async {
+    final f = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: ['pdf'], withData: true);
+    final file = f?.files.single;
+    if (file == null || file.bytes == null) return;
+    if (!mounted) return;
+    final total = pdfPageCount(file.bytes!);
+    toast(context, total > maxPdfPages ? 'Importing the first $maxPdfPages of $total pages…' : 'Importing $total pages…');
+    try {
+      final pages = await pdfToPages(file.bytes!);
+      if (pages.isEmpty) throw Exception('empty');
+      final blank = nb.pages.length == 1 && page.allText.isEmpty && page.strokes.isEmpty && page.images.isEmpty;
+      if (blank) nb.pages.clear();
+      final first = nb.pages.length;
+      nb.pages.addAll(pages);
+      setState(() { pageIx = first; tool = 'pen'; });
+      s.log('page', nb.concept, pages.first.id);
+      s.changed();
+      if (mounted) toast(context, 'Added ${pages.length} PDF pages. Write, highlight or add text boxes on them.');
+    } catch (_) {
+      if (mounted) toast(context, 'Could not open that PDF.', error: true);
+    }
+  }
 
   Future<void> _addPicture() async {
     final f = await FilePicker.platform.pickFiles(type: FileType.image, withData: true);
@@ -512,7 +539,7 @@ class _NotebookScreenState extends State<NotebookScreen> {
                 }),
                 itemBuilder: (_, i) {
                   final p = nb.pages[i];
-                  final label = p.text.trim().isEmpty ? (p.strokes.isEmpty ? 'Empty' : 'Handwriting') : p.text.trim().split('\n').first;
+                  final label = p.allText.isEmpty ? (p.images.any((m) => m.locked) ? 'PDF page' : p.strokes.isEmpty ? 'Empty' : 'Handwriting') : p.allText.split('\n').first;
                   return Container(
                     key: ValueKey(p.id),
                     margin: const EdgeInsets.only(bottom: 10),
@@ -528,7 +555,7 @@ class _NotebookScreenState extends State<NotebookScreen> {
                           onSelected: (v) {
                             switch (v) {
                               case 'dup': edit(() { nb.pages.insert(i + 1, _copyPage(p)); });
-                              case 'clear': edit(() { p.strokes.clear(); p.images.clear(); p.text = ''; p.flags.clear(); });
+                              case 'clear': edit(() { p.strokes.clear(); p.images.clear(); p.boxes.clear(); p.text = ''; p.flags.clear(); });
                               case 'del': edit(() { if (nb.pages.length > 1) nb.pages.removeAt(i); });
                             }
                           },
@@ -561,7 +588,7 @@ class _NotebookScreenState extends State<NotebookScreen> {
         final hits = <(int, String)>[];
         if (term.isNotEmpty) {
           for (var i = 0; i < nb.pages.length; i++) {
-            final src = '${nb.pages[i].text}\n${nb.pages[i].ocr}\n${nb.pages[i].nodes.map((n) => '${n.title} ${n.body}').join('\n')}';
+            final src = '${nb.pages[i].allText}\n${nb.pages[i].ocr}\n${nb.pages[i].nodes.map((n) => '${n.title} ${n.body}').join('\n')}';
             final at = src.toLowerCase().indexOf(term);
             if (at >= 0) hits.add((i, src.substring(math.max(0, at - 30), math.min(src.length, at + term.length + 50)).replaceAll('\n', ' ')));
           }

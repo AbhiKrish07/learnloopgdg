@@ -32,12 +32,25 @@ class Paper {
 
 /// A picture placed on a page. Kept small: images over about 1.2 MB are refused so notebooks stay quick to save and sync.
 class PageImage {
-  PageImage({required this.id, required this.b64, required this.x, required this.y, required this.w, required this.h});
+  PageImage({required this.id, required this.b64, required this.x, required this.y, required this.w, required this.h, this.locked = false});
   final String id, b64;
   double x, y, w, h;
-  PageImage copy() => PageImage(id: newId('im'), b64: b64, x: x, y: y, w: w, h: h);
-  Map<String, dynamic> toJson() => {'id': id, 'b': b64, 'x': x, 'y': y, 'w': w, 'h': h};
-  factory PageImage.fromJson(Map j) => PageImage(id: j['id'], b64: j['b'], x: (j['x'] as num).toDouble(), y: (j['y'] as num).toDouble(), w: (j['w'] as num).toDouble(), h: (j['h'] as num).toDouble());
+  final bool locked; // a PDF page background: drawn under the ink and never picked up by the lasso
+  PageImage copy() => PageImage(id: newId('im'), b64: b64, x: x, y: y, w: w, h: h, locked: locked);
+  Map<String, dynamic> toJson() => {'id': id, 'b': b64, 'x': x, 'y': y, 'w': w, 'h': h, if (locked) 'lk': true};
+  factory PageImage.fromJson(Map j) => PageImage(id: j['id'], b64: j['b'], x: (j['x'] as num).toDouble(), y: (j['y'] as num).toDouble(), w: (j['w'] as num).toDouble(), h: (j['h'] as num).toDouble(), locked: j['lk'] == true);
+}
+
+/// A piece of text placed anywhere on a page. Height follows the text.
+class TextBox {
+  TextBox({required this.id, required this.x, required this.y, this.w = 320, this.text = '', this.size = 26, this.color = 0xFF0B0B0B});
+  final String id;
+  double x, y, w, size;
+  String text;
+  int color;
+  TextBox copy() => TextBox(id: newId('tb'), x: x, y: y, w: w, text: text, size: size, color: color);
+  Map<String, dynamic> toJson() => {'id': id, 'x': x, 'y': y, 'w': w, 't': text, 's': size, 'c': color};
+  factory TextBox.fromJson(Map j) => TextBox(id: j['id'], x: (j['x'] as num).toDouble(), y: (j['y'] as num).toDouble(), w: (j['w'] as num? ?? 320).toDouble(), text: j['t'] ?? '', size: (j['s'] as num? ?? 26).toDouble(), color: j['c'] ?? 0xFF0B0B0B);
 }
 
 class Stroke {
@@ -93,14 +106,15 @@ class Node {
 }
 
 class NbPage {
-  NbPage({required this.id, this.template = 'grid', this.text = '', List<Stroke>? strokes, List<Flag>? flags, List<Sim>? sims, List<Node>? nodes, List<List<String>>? edges, this.checkedHash = 0, this.paper = 'white', this.ocr = '', List<PageImage>? images})
-      : images = images ?? [], strokes = strokes ?? [], flags = flags ?? [], sims = sims ?? [], nodes = nodes ?? [], edges = edges ?? [];
+  NbPage({required this.id, this.template = 'grid', this.text = '', List<Stroke>? strokes, List<Flag>? flags, List<Sim>? sims, List<Node>? nodes, List<List<String>>? edges, this.checkedHash = 0, this.paper = 'white', this.ocr = '', List<PageImage>? images, List<TextBox>? boxes})
+      : boxes = boxes ?? [], images = images ?? [], strokes = strokes ?? [], flags = flags ?? [], sims = sims ?? [], nodes = nodes ?? [], edges = edges ?? [];
   final String id;
   String template; // blank grid ruled dot cornell typed canvas problems
   String text;
   String paper; // white cream gray
   String ocr; // handwriting turned into text by the AI, kept so it can be searched
   final List<PageImage> images;
+  final List<TextBox> boxes;
   final List<Stroke> strokes;
   final List<Flag> flags;
   final List<Sim> sims;
@@ -112,9 +126,11 @@ class NbPage {
   bool get isCanvas => template == 'canvas';
   bool get isTyped => template == 'typed';
   Map<String, dynamic> toJson() => {'id': id, 'tpl': template, 'text': text, 'strokes': strokes.map((s) => s.toJson()).toList(), 'flags': flags.map((f) => f.toJson()).toList(),
-        'sims': sims.map((s) => s.toJson()).toList(), 'nodes': nodes.map((n) => n.toJson()).toList(), 'edges': edges, 'ch': checkedHash, 'pp': paper, 'ocr': ocr, 'imgs': images.map((i) => i.toJson()).toList()};
+        'sims': sims.map((s) => s.toJson()).toList(), 'nodes': nodes.map((n) => n.toJson()).toList(), 'edges': edges, 'ch': checkedHash, 'pp': paper, 'ocr': ocr, 'imgs': images.map((i) => i.toJson()).toList(), if (boxes.isNotEmpty) 'boxes': boxes.map((b) => b.toJson()).toList()};
   factory NbPage.fromJson(Map j) => NbPage(id: j['id'], template: j['tpl'] ?? 'grid', text: j['text'] ?? '', strokes: _list(j['strokes'], Stroke.fromJson), flags: _list(j['flags'], Flag.fromJson),
-        sims: _list(j['sims'], Sim.fromJson), nodes: _list(j['nodes'], Node.fromJson), edges: [for (final e in (j['edges'] as List? ?? [])) List<String>.from(e)], checkedHash: j['ch'] ?? 0, paper: j['pp'] ?? 'white', ocr: j['ocr'] ?? '', images: _list(j['imgs'], PageImage.fromJson));
+        sims: _list(j['sims'], Sim.fromJson), nodes: _list(j['nodes'], Node.fromJson), edges: [for (final e in (j['edges'] as List? ?? [])) List<String>.from(e)], checkedHash: j['ch'] ?? 0, paper: j['pp'] ?? 'white', ocr: j['ocr'] ?? '', images: _list(j['imgs'], PageImage.fromJson), boxes: _list(j['boxes'], TextBox.fromJson));
+  /// Everything typed on the page: the main text plus any text boxes.
+  String get allText => [text.trim(), ...boxes.map((b) => b.text.trim())].where((t) => t.isNotEmpty).join('\n');
 }
 
 class Artifact {
@@ -151,7 +167,7 @@ class Notebook {
   final DateTime created;
   DateTime updated;
 
-  String get noteText => pages.map((p) => p.text.trim()).where((t) => t.isNotEmpty).join('\n\n');
+  String get noteText => pages.map((p) => p.allText).where((t) => t.isNotEmpty).join('\n\n');
   Map<String, dynamic> toJson() => {'id': id, 'title': title, 'subject': subject, 'concept': concept, 'color': color, 'pages': pages.map((p) => p.toJson()).toList(), 'sources': sources.map((s) => s.toJson()).toList(),
         'artifacts': artifacts.map((a) => a.toJson()).toList(), 'chat': chat.map((m) => m.toJson()).toList(), 'fav': favorite, 'folder': folder, 'created': created.toIso8601String(), 'updated': updated.toIso8601String()};
   factory Notebook.fromJson(Map j) => Notebook(id: j['id'], title: j['title'], subject: j['subject'] ?? '', concept: j['concept'] ?? '', color: j['color'] ?? 0, pages: _list(j['pages'], NbPage.fromJson), sources: _list(j['sources'], Paper.fromJson),

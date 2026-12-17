@@ -37,7 +37,7 @@ class CoachPanelState extends State<CoachPanel> {
   bool busy = false;
 
   Coach get _coach => Coach(Ai(widget.store.cfg));
-  String get _context => '${widget.nb.noteText}\n${widget.page.text}';
+  String get _context => '${widget.nb.noteText}\n${widget.page.allText}';
 
   /// Called by the notebook: run an action on the selected text.
   Future<void> run(String action, String text) async {

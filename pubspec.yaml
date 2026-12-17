@@ -44,6 +44,7 @@ dependencies:
   file_picker: ^8.3.7
   syncfusion_flutter_pdf: ^35.2.17
   supabase_flutter: ^2.18.5
+  printing: ^5.15.1
 
 dev_dependencies:
   flutter_test:

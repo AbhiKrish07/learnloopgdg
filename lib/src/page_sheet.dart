@@ -219,12 +219,21 @@ class PageThumb extends StatelessWidget {
             child: Stack(children: [
               Positioned.fill(child: CustomPaint(painter: PaperPainter(page.isTyped || page.isCanvas ? 'blank' : page.template, page.paper))),
               for (final im in page.images) Positioned(left: im.x, top: im.y, width: im.w, height: im.h, child: Image.memory(_imageBytes(im), fit: BoxFit.fill)),
+              for (final b in page.boxes) Positioned(left: b.x, top: b.y, width: b.w, child: Text(b.text, style: _boxStyle(b))),
               if (page.text.trim().isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(48, 28, 48, 0), child: Text(page.text, maxLines: 18, overflow: TextOverflow.clip, style: const TextStyle(fontSize: 30, height: 1.4, color: C.ink))),
               Positioned.fill(child: CustomPaint(painter: InkPainter(page.strokes, null))),
             ]),
           ),
         ),
       );
+}
+
+TextStyle _boxStyle(TextBox b) => TextStyle(fontSize: b.size, height: 1.3, color: Color(b.color));
+
+/// Where a text box sits on the page, worked out from its text.
+Rect boxRect(TextBox b) {
+  final tp = TextPainter(text: TextSpan(text: b.text.isEmpty ? ' ' : b.text, style: _boxStyle(b)), textDirection: TextDirection.ltr)..layout(maxWidth: b.w);
+  return Rect.fromLTWH(b.x, b.y, b.w, math.max(tp.height, b.size * 1.3));
 }
 
 final _imgCache = <String, Uint8List>{};
@@ -281,9 +290,10 @@ class _Overlay extends CustomPainter {
 }
 
 class _Snap {
-  _Snap(this.strokes, this.images);
+  _Snap(this.strokes, this.images, this.boxes);
   final List<Stroke> strokes;
   final List<PageImage> images;
+  final List<TextBox> boxes;
 }
 
 // ───────────────────────── the page ─────────────────────────
@@ -330,6 +340,8 @@ class PageSheetState extends State<PageSheet> {
   Rect _origBounds = Rect.zero;
   List<List<double>> _origPts = [];
   List<Rect> _origImgs = [];
+  TextBox? _boxHit;
+  bool _boxMoved = false;
   static List<Stroke> _clipS = [];
   static List<PageImage> _clipI = [];
 
@@ -360,11 +372,12 @@ class PageSheetState extends State<PageSheet> {
   // ── undo ──
   bool get canUndo => undoStack.isNotEmpty;
   bool get canRedo => redoStack.isNotEmpty;
-  _Snap _now() => _Snap([for (final s in pg.strokes) s.copy()], [for (final i in pg.images) PageImage(id: i.id, b64: i.b64, x: i.x, y: i.y, w: i.w, h: i.h)]);
+  _Snap _now() => _Snap([for (final s in pg.strokes) s.copy()], [for (final i in pg.images) PageImage(id: i.id, b64: i.b64, x: i.x, y: i.y, w: i.w, h: i.h, locked: i.locked)], [for (final b in pg.boxes) TextBox(id: b.id, x: b.x, y: b.y, w: b.w, text: b.text, size: b.size, color: b.color)]);
   void _snapshot() { undoStack.add(_now()); redoStack.clear(); if (undoStack.length > 40) undoStack.removeAt(0); }
   void _restore(_Snap s) {
     pg.strokes..clear()..addAll(s.strokes);
     pg.images..clear()..addAll(s.images);
+    pg.boxes..clear()..addAll(s.boxes);
     _clearSel();
   }
 
@@ -498,6 +511,10 @@ class PageSheetState extends State<PageSheet> {
         } else {
           _clearSel(); _mode = 'lasso'; lasso = [pos];
         }
+      case 'box':
+        _boxHit = null; _boxMoved = false;
+        for (final b in pg.boxes.reversed) { if (boxRect(b).inflate(8).contains(pos)) { _boxHit = b; break; } }
+        _mode = 'box';
       case 'laser':
         _mode = 'laser'; laser.add((pos, DateTime.now().millisecondsSinceEpoch));
         _laserTimer ??= Timer.periodic(const Duration(milliseconds: 40), (_) {
@@ -545,6 +562,9 @@ class PageSheetState extends State<PageSheet> {
         laser.add((pos, DateTime.now().millisecondsSinceEpoch));
       case 'shape':
         live = Stroke(live!.tool, live!.color, live!.width, shapePoints(widget.shape, _start, pos));
+      case 'box':
+        if (!_boxMoved && (pos - _start).distance > 8) { _boxMoved = true; if (_boxHit != null) _snapshot(); }
+        if (_boxMoved && _boxHit != null) { _boxHit!.x += pos.dx - _prev.dx; _boxHit!.y += pos.dy - _prev.dy; }
       case 'move':
         _translate(pos - _prev);
       case 'scale':
@@ -594,10 +614,15 @@ class PageSheetState extends State<PageSheet> {
         if (live != null && strokeBounds(live!).size.longestSide > 6) { _snapshot(); pg.strokes.add(live!); }
       case 'lasso':
         _finishLasso();
+      case 'box':
+        if (!_boxMoved) {
+          final hit = _boxHit;
+          if (hit != null) { _editBox(hit, isNew: false); } else { _editBox(TextBox(id: newId('tb'), x: (_start.dx).clamp(10, pageW - 340).toDouble(), y: _start.dy.clamp(10, pageH - 60).toDouble(), color: widget.color == penColors.first || widget.color == 0 ? 0xFF0B0B0B : widget.color), isNew: true); }
+        }
       case 'move' || 'scale':
         break;
     }
-    final edited = _mode == 'draw' || _mode == 'shape' || _mode == 'erase' || _mode == 'move' || _mode == 'scale';
+    final edited = _mode == 'draw' || (_mode == 'box' && _boxMoved) || _mode == 'shape' || _mode == 'erase' || _mode == 'move' || _mode == 'scale';
     _mode = _mode == 'laser' ? 'laser' : '';
     if (_mode == 'laser') _mode = '';
     live = null;
@@ -624,8 +649,48 @@ class PageSheetState extends State<PageSheet> {
       if (n > 0 && inside / n >= .5) selStrokes.add(s);
     }
     for (final i in pg.images) {
-      if (_inPoly(poly, Offset(i.x + i.w / 2, i.y + i.h / 2))) selImages.add(i);
+      if (!i.locked && _inPoly(poly, Offset(i.x + i.w / 2, i.y + i.h / 2))) selImages.add(i);
     }
+  }
+
+  // ── text boxes ──
+  Future<void> _editBox(TextBox b, {required bool isNew}) async {
+    final c = TextEditingController(text: b.text);
+    var size = b.size, w = b.w, col = b.color;
+    final result = await showDialog<String>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(builder: (ctx, set) => AlertDialog(
+        backgroundColor: C.panel,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: C.ink, width: 2.5)),
+        title: Text(isNew ? 'New text box' : 'Edit text box', style: serif(22)),
+        content: SizedBox(
+          width: 420,
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            TextField(controller: c, autofocus: true, minLines: 3, maxLines: 8, style: TextStyle(fontSize: 18, color: Color(col)), decoration: const InputDecoration(border: OutlineInputBorder(), hintText: 'Type here')),
+            const SizedBox(height: 10),
+            Row(children: [const Text('Size'), Expanded(child: Slider(value: size, min: 14, max: 72, onChanged: (v) => set(() => size = v)))]),
+            Row(children: [const Text('Width'), Expanded(child: Slider(value: w, min: 120, max: 720, onChanged: (v) => set(() => w = v)))]),
+            Wrap(spacing: 8, children: [for (final k in penColors.take(6)) GestureDetector(onTap: () => set(() => col = k), child: Container(width: 28, height: 28, decoration: BoxDecoration(color: Color(k), shape: BoxShape.circle, border: Border.all(color: C.ink, width: col == k ? 4 : 2))))]),
+          ]),
+        ),
+        actions: [
+          if (!isNew) TextButton(onPressed: () => Navigator.pop(ctx, 'delete'), child: const Text('Delete')),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(ctx, 'ok'), child: const Text('Done')),
+        ],
+      )),
+    );
+    final text = c.text; // the controller is left for the garbage collector: the dialog is still animating out
+    if (result == null) return;
+    _snapshot();
+    if (result == 'delete' || text.trim().isEmpty) {
+      pg.boxes.remove(b);
+    } else {
+      b..text = text..size = size..w = w..color = col;
+      if (isNew) pg.boxes.add(b);
+    }
+    if (mounted) setState(() {});
+    widget.onEdit();
   }
 
   // ── erasing ──
@@ -723,6 +788,7 @@ class PageSheetState extends State<PageSheet> {
               child: Stack(children: [
                 Positioned.fill(child: CustomPaint(painter: PaperPainter(typed ? 'blank' : pg.template, pg.paper))),
                 for (final im in pg.images) Positioned(left: im.x, top: im.y, width: im.w, height: im.h, child: IgnorePointer(child: Image.memory(_imageBytes(im), fit: BoxFit.fill, gaplessPlayback: true))),
+                for (final b in pg.boxes) Positioned(left: b.x, top: b.y, width: b.w, child: IgnorePointer(child: Container(decoration: widget.tool == 'box' ? BoxDecoration(border: Border.all(color: const Color(0xFF1D4ED8).withValues(alpha: .5), width: 1.5)) : null, child: Text(b.text, style: _boxStyle(b))))),
                 Positioned.fill(
                   child: Padding(
                     padding: EdgeInsets.fromLTRB(typed ? 64 : 40, 28, typed ? 64 : 40, 0),
@@ -735,7 +801,7 @@ class PageSheetState extends State<PageSheet> {
                       style: style,
                       cursorColor: C.accent,
                       strutStyle: StrutStyle(fontSize: typed ? 20 : 30, height: typed ? 2.1 : 1.4, forceStrutHeight: true),
-                      decoration: InputDecoration(border: InputBorder.none, isCollapsed: true, hintText: pg.text.isEmpty && pg.strokes.isEmpty ? (typed ? 'Start typing…' : 'Write or type here. Use the pen to draw.') : null, hintStyle: style.copyWith(color: const Color(0xFFB8B5A2))),
+                      decoration: InputDecoration(border: InputBorder.none, isCollapsed: true, hintText: pg.text.isEmpty && pg.strokes.isEmpty && !pg.images.any((m) => m.locked) ? (typed ? 'Start typing…' : 'Write or type here. Use the pen to draw.') : null, hintStyle: style.copyWith(color: const Color(0xFFB8B5A2))),
                       onChanged: (v) { pg.text = v; widget.onEdit(); },
                       readOnly: inkMode,
                       showCursor: !inkMode,

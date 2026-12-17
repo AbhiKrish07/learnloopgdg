@@ -105,7 +105,7 @@ class _LibraryState extends State<Library> {
     }
     final inFolder = folder == null ? all : all.where((n) => n.folder == folder).toList();
     if (q.isEmpty) return inFolder;
-    return all.where((n) => '${n.title} ${n.subject} ${n.concept} ${n.pages.map((p) => '${p.text} ${p.ocr} ${p.nodes.map((x) => '${x.title} ${x.body}').join(' ')}').join(' ')}'.toLowerCase().contains(q)).toList();
+    return all.where((n) => '${n.title} ${n.subject} ${n.concept} ${n.pages.map((p) => '${p.allText} ${p.ocr} ${p.nodes.map((x) => '${x.title} ${x.body}').join(' ')}').join(' ')}'.toLowerCase().contains(q)).toList();
   }
 
   Future<void> _newFolder() async {

@@ -44,3 +44,10 @@ Not built yet (compared with GoodNotes): annotating imported PDFs, text boxes yo
 - Long-press a notebook: rename, duplicate, or change the cover colour.
 - Files tab: "Add PDF" lets you pick the notebook and the file. Scanned PDFs still go through a notebook's Studio tab so AI can read them.
 - The pet shows in the empty Library and empty Files screens.
+
+
+## Text boxes and PDF annotation
+
+- **Text box tool.** Tap anywhere on a page to place a box and type in it; drag a box to move it; tap it to edit, resize (size and width sliders), recolour or delete. Boxes are part of undo, are searched, are read by the Coach, show in page thumbnails and are included in PDF export.
+- **Annotate a PDF** (notebook ⋯ menu). Each PDF page (the first 40) is rendered on this device and becomes a notebook page with the PDF as a locked picture behind your ink, so the pen, highlighter, shapes, eraser and text boxes all work on top of it. The lasso ignores the locked background. Export as PDF includes the page and your marks.
+- **Limits.** Marks are drawn on a picture of the PDF page, not written into the original file, so the PDF text is not selectable and the file size grows (about 100 to 300 KB per page). Annotated notebooks are large to sync. Text boxes do not support rotation, bold or lists. Rendering was checked in a desktop browser with a two-page sample; it has not been tried on the iPad simulator or with large scanned PDFs.
