@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
 import 'dart:convert';
 import 'auth.dart';
+import 'buddy.dart';
 import 'coach.dart';
 import 'gate.dart';
 import 'models.dart';
@@ -88,6 +89,7 @@ class _LibraryState extends State<Library> {
   Store get s => widget.s;
   final find = TextEditingController();
   String? folder; // null = every notebook
+  String sort = 'favourites'; // favourites recent name
 
   @override
   void dispose() { find.dispose(); super.dispose(); }
@@ -95,7 +97,12 @@ class _LibraryState extends State<Library> {
   /// Notebooks matching the search: title, subject, typed text and handwriting converted to text.
   List<Notebook> get shown {
     final q = find.text.trim().toLowerCase();
-    final all = [...s.notebooks]..sort((a, b) => a.favorite == b.favorite ? 0 : (a.favorite ? -1 : 1));
+    final all = [...s.notebooks];
+    switch (sort) {
+      case 'recent': all.sort((a, b) => b.updated.compareTo(a.updated));
+      case 'name': all.sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
+      default: all.sort((a, b) => a.favorite == b.favorite ? 0 : (a.favorite ? -1 : 1));
+    }
     final inFolder = folder == null ? all : all.where((n) => n.folder == folder).toList();
     if (q.isEmpty) return inFolder;
     return all.where((n) => '${n.title} ${n.subject} ${n.concept} ${n.pages.map((p) => '${p.text} ${p.ocr} ${p.nodes.map((x) => '${x.title} ${x.body}').join(' ')}').join(' ')}'.toLowerCase().contains(q)).toList();
@@ -140,6 +147,28 @@ class _LibraryState extends State<Library> {
     s.changed();
   }
 
+  /// Long press: rename, change cover colour, duplicate.
+  Future<void> _more(Notebook nb) async {
+    final pick = await showModalBottomSheet<String>(context: context, backgroundColor: C.panel, shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20)), side: BorderSide(color: C.ink, width: 2.5)), builder: (c) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
+      Padding(padding: const EdgeInsets.all(16), child: Text(nb.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: serif(22))),
+      ListTile(leading: const Icon(Icons.edit_outlined), title: const Text('Rename'), onTap: () => Navigator.pop(c, 'rename')),
+      ListTile(leading: const Icon(Icons.copy_all_outlined), title: const Text('Duplicate'), onTap: () => Navigator.pop(c, 'dup')),
+      Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 4), child: Row(children: [const Text('Cover'), const SizedBox(width: 14), for (var i = 0; i < C.covers.length; i++) Padding(padding: const EdgeInsets.only(right: 10), child: GestureDetector(onTap: () => Navigator.pop(c, 'c$i'), child: Container(width: 34, height: 34, decoration: BoxDecoration(color: C.covers[i], shape: BoxShape.circle, border: Border.all(color: C.ink, width: nb.color % 5 == i ? 3 : 1.5)))))])),
+      const SizedBox(height: 12),
+    ])));
+    if (pick == null) return;
+    if (pick == 'rename') { await _rename(nb); return; }
+    if (pick == 'dup') {
+      final copy = Map<String, dynamic>.from(jsonDecode(jsonEncode(nb.toJson())) as Map); // deep copy through JSON
+      final dup = Notebook.fromJson({...copy, 'id': newId('nb'), 'title': '${nb.title} (copy)', 'fav': false});
+      s.notebooks.insert(0, dup);
+      s.changed();
+      return;
+    }
+    nb.color = int.parse(pick.substring(1));
+    s.changed();
+  }
+
   Future<void> _rename(Notebook nb) async {
     final t = TextEditingController(text: nb.title);
     final ok = await showDialog<bool>(context: context, builder: (c) => AlertDialog(
@@ -175,16 +204,21 @@ class _LibraryState extends State<Library> {
             Padding(padding: const EdgeInsets.only(right: 8), child: NbBtn('All', small: true, primary: folder == null, onTap: () => setState(() => folder = null))),
             for (final f in s.folders) Padding(padding: const EdgeInsets.only(right: 8), child: NbBtn(f, small: true, icon: Icons.folder_outlined, primary: folder == f, onTap: () => setState(() => folder = f))),
             NbBtn('New folder', small: true, primary: false, icon: Icons.create_new_folder_outlined, onTap: _newFolder),
+            Padding(padding: const EdgeInsets.only(left: 8), child: PopupMenuButton<String>(
+              tooltip: 'Sort', onSelected: (v) => setState(() => sort = v),
+              child: Container(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9), decoration: BoxDecoration(color: C.panel, borderRadius: BorderRadius.circular(12), border: Border.all(color: C.ink, width: 2)), child: Row(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.sort_rounded, size: 18), const SizedBox(width: 6), Text(switch (sort) { 'recent' => 'Recent', 'name' => 'A to Z', _ => 'Favourites' }, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13))])),
+              itemBuilder: (_) => const [PopupMenuItem(value: 'favourites', child: Text('Favourites first')), PopupMenuItem(value: 'recent', child: Text('Recently changed')), PopupMenuItem(value: 'name', child: Text('A to Z'))],
+            )),
             if (folder != null) Padding(padding: const EdgeInsets.only(left: 8), child: IconButton(tooltip: 'Delete this folder', icon: const Icon(Icons.delete_outline_rounded), onPressed: () => _deleteFolder(folder!))),
           ]))),
           if (s.notebooks.isNotEmpty && shown.isEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text('${folder != null && find.text.isEmpty ? 'This folder is empty. Use the folder icon on a notebook to move it here.' : 'No notebook matches that search.'}', style: const TextStyle(color: C.mute))),
           if (s.notebooks.isEmpty)
-            NbCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('Start your first notebook', style: serif(28)), const SizedBox(height: 8), const Text('Write or draw like paper. The Coach watches quietly and flags slips, and the Studio turns your sources into study material.', style: TextStyle(color: C.mute, height: 1.5)), const SizedBox(height: 16), Wrap(spacing: 12, runSpacing: 10, children: [NbBtn('New notebook', onTap: () => _new(context)), NbBtn('Try the demo notebook', primary: false, onTap: () { final nb = s.loadDemo(); Navigator.push(context, MaterialPageRoute(builder: (_) => NotebookScreen(s, nb))); })])]))
+            NbCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Buddy(size: 84, mood: Mood.happy, shadow: true), const SizedBox(height: 8), Text('Start your first notebook', style: serif(28)), const SizedBox(height: 8), const Text('Write or draw like paper. The Coach watches quietly and flags slips, and the Studio turns your sources into study material.', style: TextStyle(color: C.mute, height: 1.5)), const SizedBox(height: 16), Wrap(spacing: 12, runSpacing: 10, children: [NbBtn('New notebook', onTap: () => _new(context)), NbBtn('Try the demo notebook', primary: false, onTap: () { final nb = s.loadDemo(); Navigator.push(context, MaterialPageRoute(builder: (_) => NotebookScreen(s, nb))); })])]))
           else
             Wrap(spacing: 22, runSpacing: 22, children: [
               for (final nb in shown)
                 SizedBox(width: 250, height: 190, child: Stack(children: [
-                  NbCard(color: C.covers[nb.color % 5], onLongPress: () => _rename(nb), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => NotebookScreen(s, nb))), child: SizedBox(width: double.infinity, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  NbCard(color: C.covers[nb.color % 5], onLongPress: () => _more(nb), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => NotebookScreen(s, nb))), child: SizedBox(width: double.infinity, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     const SizedBox(height: 26), // room for the folder, star and delete buttons
                     if (nb.subject.isNotEmpty) Lb(nb.subject, color: C.ink),
                     const SizedBox(height: 6),
@@ -344,6 +378,34 @@ class _FilesViewState extends State<FilesView> {
     ];
   }
 
+  Future<void> _addPdf() async {
+    final s = widget.s;
+    Notebook? target = s.notebooks.length == 1 ? s.notebooks.first : null;
+    target ??= await showModalBottomSheet<Notebook>(context: context, backgroundColor: C.panel, shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20)), side: BorderSide(color: C.ink, width: 2.5)), builder: (c) => SafeArea(child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+      Padding(padding: const EdgeInsets.all(16), child: Text('Add the PDF to which notebook?', style: serif(22))),
+      for (final n in s.notebooks) ListTile(leading: const Icon(Icons.menu_book_outlined), title: Text(n.title), subtitle: n.folder.isEmpty ? null : Text(n.folder), onTap: () => Navigator.pop(c, n)),
+      const SizedBox(height: 8),
+    ]))));
+    if (target == null) return;
+    final f = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: ['pdf'], withData: true);
+    final file = f?.files.single;
+    if (file == null || file.bytes == null || !mounted) return;
+    if (file.bytes!.length > 50 * 1024 * 1024) { toast(context, 'PDFs can be up to 50 MB', error: true); return; }
+    try {
+      final pages = extractPdf(file.bytes!);
+      final text = pages.map((p) => p['text'] as String).join(' ').trim();
+      if (text.length < 40) {
+        if (mounted) toast(context, 'That PDF is a scan. Open the notebook, go to Studio and add it there so AI can read it.', error: true);
+        return;
+      }
+      target.sources.add(Paper(id: newId('pdf'), title: file.name.replaceAll(RegExp(r'\.pdf$', caseSensitive: false), ''), kind: 'pdf', abstract: text.substring(0, text.length < 400 ? text.length : 400), passages: pages));
+      s.changed();
+      if (mounted) toast(context, 'Added ${pages.length} pages to "${target.title}"');
+    } catch (_) {
+      if (mounted) toast(context, 'Could not read that PDF.', error: true);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final list = items;
@@ -351,9 +413,9 @@ class _FilesViewState extends State<FilesView> {
     return SingleChildScrollView(
       padding: const EdgeInsets.all(24),
       child: Centered(max: 860, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('Files', style: h1(38)),
+        Row(children: [Expanded(child: Text('Files', style: h1(38))), if (widget.s.notebooks.isNotEmpty) NbBtn('Add PDF', icon: Icons.upload_file_rounded, onTap: _addPdf)]),
         const SizedBox(height: 6),
-        Text('$total source${total == 1 ? '' : 's'} across ${widget.s.notebooks.length} notebook${widget.s.notebooks.length == 1 ? '' : 's'}. Add files from inside a notebook, on its Studio tab.', style: const TextStyle(color: C.mute)),
+        Text('$total source${total == 1 ? '' : 's'} across ${widget.s.notebooks.length} notebook${widget.s.notebooks.length == 1 ? '' : 's'}.', style: const TextStyle(color: C.mute)),
         const SizedBox(height: 16),
         NbField(controller: find, hint: 'Search files by name, author or notebook', onChanged: (_) => setState(() {}), suffix: const Icon(Icons.search_rounded)),
         const SizedBox(height: 12),
@@ -363,7 +425,7 @@ class _FilesViewState extends State<FilesView> {
         ])),
         const SizedBox(height: 16),
         if (total == 0)
-          const NbCard(child: Text('No files yet. Open a notebook, go to Studio, and add a PDF, a paper or pasted text. It will show up here.', style: TextStyle(height: 1.5)))
+          const NbCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Buddy(size: 84, mood: Mood.idle, shadow: true), SizedBox(height: 8), Text('No files yet. Add a PDF here, or open a notebook, go to Studio, and add papers or pasted text. They all show up in this list.', style: TextStyle(height: 1.5))]))
         else if (list.isEmpty)
           const Text('No file matches that.', style: TextStyle(color: C.mute)),
         for (final (nb, p) in list)

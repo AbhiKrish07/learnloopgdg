@@ -38,3 +38,9 @@ Not built yet (compared with GoodNotes): annotating imported PDFs, text boxes yo
 - **Study tab (AI):** tidy my notes, summarise, key terms, cheat sheet, 5-day study plan, explain simply. Results come from your own notes only; add any result as a new page or copy it.
 - **Folders:** create folders in the Library, move notebooks into them with the folder icon, delete a folder without losing its notebooks.
 - **Files tab:** every source (PDF, paper, pasted text) from every notebook in one list, with search, type filters, open its notebook, and remove. Files are still added from a notebook's Studio tab.
+
+## Library and Files extras
+- Sort the Library by favourites, recently changed, or A to Z.
+- Long-press a notebook: rename, duplicate, or change the cover colour.
+- Files tab: "Add PDF" lets you pick the notebook and the file. Scanned PDFs still go through a notebook's Studio tab so AI can read them.
+- The pet shows in the empty Library and empty Files screens.
