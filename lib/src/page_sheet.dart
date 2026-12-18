@@ -690,7 +690,7 @@ class PageSheetState extends State<PageSheet> {
       context: context,
       builder: (ctx) => StatefulBuilder(builder: (ctx, set) => AlertDialog(
         backgroundColor: C.panel,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: C.ink, width: 2.5)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: C.line, width: 1)),
         title: Text(isNew ? 'New text box' : 'Edit text box', style: serif(22)),
         content: SizedBox(
           width: 420,
@@ -699,7 +699,7 @@ class PageSheetState extends State<PageSheet> {
             const SizedBox(height: 10),
             Row(children: [const Text('Size'), Expanded(child: Slider(value: size, min: 14, max: 72, onChanged: (v) => set(() => size = v)))]),
             Row(children: [const Text('Width'), Expanded(child: Slider(value: w, min: 120, max: 720, onChanged: (v) => set(() => w = v)))]),
-            Wrap(spacing: 8, children: [for (final k in penColors.take(6)) GestureDetector(onTap: () => set(() => col = k), child: Container(width: 28, height: 28, decoration: BoxDecoration(color: Color(k), shape: BoxShape.circle, border: Border.all(color: C.ink, width: col == k ? 4 : 2))))]),
+            Wrap(spacing: 8, children: [for (final k in penColors.take(6)) GestureDetector(onTap: () => set(() => col = k), child: Container(width: 28, height: 28, decoration: BoxDecoration(color: Color(k), shape: BoxShape.circle, border: Border.all(color: col == k ? C.blue : C.line, width: col == k ? 3 : 1))))]),
           ]),
         ),
         actions: [
@@ -778,7 +778,7 @@ class PageSheetState extends State<PageSheet> {
     return Positioned(
       left: left, top: top,
       child: Container(
-        decoration: BoxDecoration(color: C.panel, borderRadius: BorderRadius.circular(12), border: Border.all(color: C.ink, width: 2), boxShadow: const [BoxShadow(color: C.ink, offset: Offset(2, 2))]),
+        decoration: BoxDecoration(color: C.panel, borderRadius: BorderRadius.circular(12), border: Border.all(color: C.line, width: 1), boxShadow: softShadow),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           btn(Icons.delete_outline_rounded, 'Delete', deleteSelection),
           btn(Icons.content_cut_rounded, 'Cut', cutSelection),
@@ -811,7 +811,7 @@ class PageSheetState extends State<PageSheet> {
           alignment: Alignment.topCenter,
           child: Container(
             width: pageW, height: pageH,
-            decoration: BoxDecoration(color: C.panel, border: Border.all(color: C.ink, width: 2), borderRadius: BorderRadius.circular(12)),
+            decoration: BoxDecoration(color: C.panel, border: Border.all(color: C.line, width: 1), borderRadius: BorderRadius.circular(12)),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(10),
               child: Stack(children: [
@@ -855,7 +855,7 @@ class PageSheetState extends State<PageSheet> {
                     left: pageW - 62, top: f.y + f.h / 2 - 20,
                     child: GestureDetector(
                       onTap: () => widget.onFlag(f),
-                      child: Container(width: 40, height: 40, alignment: Alignment.center, decoration: BoxDecoration(color: C.marker, shape: BoxShape.circle, border: Border.all(color: C.ink, width: 2)), child: const Text('!', style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800))),
+                      child: Container(width: 40, height: 40, alignment: Alignment.center, decoration: BoxDecoration(color: C.marker, shape: BoxShape.circle, border: Border.all(color: C.line, width: 1)), child: const Text('!', style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800))),
                     ),
                   ),
                 ],

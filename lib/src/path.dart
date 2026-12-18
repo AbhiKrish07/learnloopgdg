@@ -92,7 +92,7 @@ class _PathViewState extends State<PathView> {
             return Column(children: [
               Container(
                 width: double.infinity, padding: const EdgeInsets.all(16), margin: const EdgeInsets.only(bottom: 18),
-                decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(14), border: Border.all(color: C.ink, width: 2)),
+                decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(14), border: Border.all(color: C.line, width: 1)),
                 child: Text(e.key, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
               ),
               for (var k = 0; k < e.value.length; k++) _node(e.value[k], k, current),
@@ -123,7 +123,7 @@ class _PathViewState extends State<PathView> {
           onTap: locked ? () => toast(context, 'Finish the earlier levels first') : () => _open(it),
           child: Container(
             width: 84, height: 84,
-            decoration: BoxDecoration(color: fill, shape: BoxShape.circle, border: Border.all(color: C.ink, width: 3), boxShadow: [BoxShadow(color: locked ? C.mute.withValues(alpha: .4) : C.ink, offset: const Offset(0, 6))]),
+            decoration: BoxDecoration(color: fill, shape: BoxShape.circle, border: Border.all(color: locked ? C.line : C.blue, width: 2), boxShadow: locked ? null : [BoxShadow(color: C.blue.withValues(alpha: .25), blurRadius: 14, offset: const Offset(0, 5))]),
             child: Icon(locked ? Icons.lock_rounded : it.done ? Icons.check_rounded : Icons.star_rounded, size: 40, color: locked ? C.mute : it.done ? Colors.white : C.ink),
           ),
         ),
@@ -268,7 +268,7 @@ class _LessonScreenState extends State<LessonScreen> {
               color: checked ? (i == q['answer'] ? const Color(0xFFC9F0D6) : i == picked ? const Color(0xFFFFD3C8) : C.panel) : (picked == i ? C.slip : C.panel),
               onTap: checked ? null : () => setState(() => picked = i),
               child: Row(children: [
-                Container(width: 28, height: 28, alignment: Alignment.center, decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: C.ink, width: 2)), child: Text('${i + 1}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13))),
+                Container(width: 28, height: 28, alignment: Alignment.center, decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: C.line, width: 1)), child: Text('${i + 1}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13))),
                 const SizedBox(width: 12),
                 Expanded(child: Text((q['options'] as List)[i], style: const TextStyle(fontSize: 16, height: 1.35))),
               ]),
@@ -277,7 +277,7 @@ class _LessonScreenState extends State<LessonScreen> {
       if (checked)
         Container(
           width: double.infinity, margin: const EdgeInsets.only(bottom: 12), padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(color: correct! ? const Color(0xFFC9F0D6) : const Color(0xFFFFD3C8), borderRadius: BorderRadius.circular(12), border: Border.all(color: C.ink, width: 2)),
+          decoration: BoxDecoration(color: correct! ? const Color(0xFFC9F0D6) : const Color(0xFFFFD3C8), borderRadius: BorderRadius.circular(12), border: Border.all(color: C.line, width: 1)),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(correct! ? 'Correct' : 'Not quite', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
             if (!correct! && isFill) Text('Answer: ${(q['answers'] as List).first}', style: const TextStyle(fontWeight: FontWeight.w600)),

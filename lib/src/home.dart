@@ -56,13 +56,13 @@ class _HomeScreenState extends State<HomeScreen> {
     return Scaffold(
       backgroundColor: C.bg,
       bottomNavigationBar: wide ? null : Container(
-        decoration: const BoxDecoration(color: C.panel, border: Border(top: BorderSide(color: C.ink, width: 2.5))),
+        decoration: const BoxDecoration(color: C.panel, border: Border(top: BorderSide(color: C.line, width: 1))),
         child: SafeArea(child: Row(children: [for (var i = 0; i < nav.length; i++) Expanded(child: InkWell(onTap: () => setState(() => ix = i), child: Container(padding: const EdgeInsets.symmetric(vertical: 10), color: ix == i ? C.accent : null, child: Column(mainAxisSize: MainAxisSize.min, children: [Icon(nav[i].$2, color: C.ink), Text(nav[i].$1, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700))]))))])),
       ),
       body: SafeArea(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (wide) Container(
           width: 220, padding: const EdgeInsets.all(16),
-          decoration: const BoxDecoration(color: C.panel, border: Border(right: BorderSide(color: C.ink, width: 2.5))),
+          decoration: const BoxDecoration(color: C.panel, border: Border(right: BorderSide(color: C.line, width: 1))),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text('LearnLoop', style: h1(26)),
             const SizedBox(height: 22),
@@ -132,7 +132,7 @@ class _LibraryState extends State<Library> {
   }
 
   Future<void> _move(Notebook nb) async {
-    final pick = await showModalBottomSheet<String>(context: context, backgroundColor: C.panel, shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20)), side: BorderSide(color: C.ink, width: 2.5)), builder: (c) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
+    final pick = await showModalBottomSheet<String>(context: context, backgroundColor: C.panel, shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20)), side: const BorderSide(color: C.line, width: 1)), builder: (c) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
       Padding(padding: const EdgeInsets.all(16), child: Text('Move to folder', style: serif(22))),
       ListTile(leading: const Icon(Icons.folder_off_outlined), title: const Text('No folder'), selected: nb.folder.isEmpty, onTap: () => Navigator.pop(c, '')),
       for (final f in s.folders) ListTile(leading: const Icon(Icons.folder_outlined), title: Text(f), selected: nb.folder == f, onTap: () => Navigator.pop(c, f)),
@@ -151,7 +151,7 @@ class _LibraryState extends State<Library> {
 
   /// Long press: rename, change cover colour, duplicate.
   Future<void> _more(Notebook nb) async {
-    final pick = await showModalBottomSheet<String>(context: context, backgroundColor: C.panel, shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20)), side: BorderSide(color: C.ink, width: 2.5)), builder: (c) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
+    final pick = await showModalBottomSheet<String>(context: context, backgroundColor: C.panel, shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20)), side: const BorderSide(color: C.line, width: 1)), builder: (c) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
       Padding(padding: const EdgeInsets.all(16), child: Text(nb.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: serif(22))),
       ListTile(leading: const Icon(Icons.edit_outlined), title: const Text('Rename'), onTap: () => Navigator.pop(c, 'rename')),
       ListTile(leading: const Icon(Icons.copy_all_outlined), title: const Text('Duplicate'), onTap: () => Navigator.pop(c, 'dup')),
@@ -229,7 +229,7 @@ class _LibraryState extends State<Library> {
             NbBtn('New folder', small: true, primary: false, icon: Icons.create_new_folder_outlined, onTap: _newFolder),
             Padding(padding: const EdgeInsets.only(left: 8), child: PopupMenuButton<String>(
               tooltip: 'Sort', onSelected: (v) => setState(() => sort = v),
-              child: Container(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9), decoration: BoxDecoration(color: C.panel, borderRadius: BorderRadius.circular(12), border: Border.all(color: C.ink, width: 2)), child: Row(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.sort_rounded, size: 18), const SizedBox(width: 6), Text(switch (sort) { 'recent' => 'Recent', 'name' => 'A to Z', _ => 'Favourites' }, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13))])),
+              child: Container(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9), decoration: BoxDecoration(color: C.panel, borderRadius: BorderRadius.circular(12), border: Border.all(color: C.line, width: 1)), child: Row(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.sort_rounded, size: 18), const SizedBox(width: 6), Text(switch (sort) { 'recent' => 'Recent', 'name' => 'A to Z', _ => 'Favourites' }, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13))])),
               itemBuilder: (_) => const [PopupMenuItem(value: 'favourites', child: Text('Favourites first')), PopupMenuItem(value: 'recent', child: Text('Recently changed')), PopupMenuItem(value: 'name', child: Text('A to Z'))],
             )),
             if (folder != null) Padding(padding: const EdgeInsets.only(left: 8), child: IconButton(tooltip: 'Delete this folder', icon: const Icon(Icons.delete_outline_rounded), onPressed: () => _deleteFolder(folder!))),
@@ -238,23 +238,37 @@ class _LibraryState extends State<Library> {
           if (s.notebooks.isEmpty)
             NbCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Buddy(size: 84, mood: Mood.happy, shadow: true), const SizedBox(height: 8), Text('Start your first notebook', style: serif(28)), const SizedBox(height: 8), const Text('Write or draw like paper. The Coach watches quietly and flags slips, and the Studio turns your sources into study material.', style: TextStyle(color: C.mute, height: 1.5)), const SizedBox(height: 16), Wrap(spacing: 12, runSpacing: 10, children: [NbBtn('New notebook', onTap: () => _new(context)), NbBtn('Try the demo notebook', primary: false, onTap: () { final nb = s.loadDemo(); Navigator.push(context, MaterialPageRoute(builder: (_) => NotebookScreen(s, nb))); })])]))
           else
-            Wrap(spacing: 22, runSpacing: 22, children: [
+            Wrap(spacing: 28, runSpacing: 26, children: [
               for (final nb in shown)
-                SizedBox(width: 250, height: 190, child: Stack(children: [
-                  NbCard(color: C.covers[nb.color % 5], onLongPress: () => _more(nb), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => NotebookScreen(s, nb))), child: SizedBox(width: double.infinity, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    const SizedBox(height: 26), // room for the folder, star and delete buttons
-                    if (nb.subject.isNotEmpty) Lb(nb.subject, color: C.ink),
-                    const SizedBox(height: 6),
-                    Text(nb.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: serif(24, h: 1.15)),
-                    const Spacer(),
-                    Text('${nb.pages.length} page${nb.pages.length == 1 ? '' : 's'} · ${nb.sources.length} source${nb.sources.length == 1 ? '' : 's'}', style: const TextStyle(fontSize: 13)),
-                  ]))),
-                  Positioned(right: 76, top: 4, child: IconButton(tooltip: 'Move to folder', icon: Icon(nb.folder.isEmpty ? Icons.folder_outlined : Icons.folder_rounded, size: 21), onPressed: () => _move(nb))),
-                  Positioned(right: 40, top: 4, child: IconButton(tooltip: nb.favorite ? 'Remove from favourites' : 'Add to favourites', icon: Icon(nb.favorite ? Icons.star_rounded : Icons.star_border_rounded, size: 22), onPressed: () { nb.favorite = !nb.favorite; s.changed(); })),
-                  Positioned(right: 4, top: 4, child: IconButton(tooltip: 'Delete', icon: const Icon(Icons.delete_outline_rounded, size: 20), onPressed: () async {
-                    final y = await showDialog<bool>(context: context, builder: (c) => AlertDialog(title: Text('Delete "${nb.title}"?'), content: const Text('This cannot be undone.'), actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')), TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('Delete'))]));
-                    if (y == true) s.remove(nb);
-                  })),
+                SizedBox(width: 190, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  SizedBox(height: 240, child: Stack(children: [
+                    Positioned.fill(child: GestureDetector(
+                      onLongPress: () => _more(nb),
+                      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => NotebookScreen(s, nb))),
+                      child: Container(
+                        decoration: BoxDecoration(color: C.covers[nb.color % 5], borderRadius: const BorderRadius.horizontal(left: Radius.circular(6), right: Radius.circular(14)), boxShadow: softShadow),
+                        child: Row(children: [
+                          Container(width: 14, decoration: BoxDecoration(color: Colors.black.withValues(alpha: .08), borderRadius: const BorderRadius.horizontal(left: Radius.circular(6)))),
+                          Expanded(child: Padding(padding: const EdgeInsets.fromLTRB(14, 44, 14, 16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            if (nb.subject.isNotEmpty) Lb(nb.subject, color: C.ink),
+                            const SizedBox(height: 6),
+                            Text(nb.title, maxLines: 4, overflow: TextOverflow.ellipsis, style: serif(20, h: 1.2)),
+                          ]))),
+                        ]),
+                      ),
+                    )),
+                    Positioned(right: 4, top: 4, child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      IconButton(visualDensity: VisualDensity.compact, tooltip: 'Move to folder', icon: Icon(nb.folder.isEmpty ? Icons.folder_outlined : Icons.folder_rounded, size: 20), onPressed: () => _move(nb)),
+                      IconButton(visualDensity: VisualDensity.compact, tooltip: nb.favorite ? 'Remove from favourites' : 'Add to favourites', icon: Icon(nb.favorite ? Icons.star_rounded : Icons.star_border_rounded, size: 21), onPressed: () { nb.favorite = !nb.favorite; s.changed(); }),
+                      IconButton(visualDensity: VisualDensity.compact, tooltip: 'Delete', icon: const Icon(Icons.delete_outline_rounded, size: 20), onPressed: () async {
+                        final y = await showDialog<bool>(context: context, builder: (c) => AlertDialog(title: Text('Delete "${nb.title}"?'), content: const Text('This cannot be undone.'), actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')), TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('Delete'))]));
+                        if (y == true) s.remove(nb);
+                      }),
+                    ])),
+                  ])),
+                  const SizedBox(height: 10),
+                  Text(nb.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
+                  Text('${nb.pages.length} page${nb.pages.length == 1 ? '' : 's'}', style: const TextStyle(fontSize: 12, color: C.mute)),
                 ])),
             ]),
         ])),
@@ -404,7 +418,7 @@ class _FilesViewState extends State<FilesView> {
   Future<void> _addPdf() async {
     final s = widget.s;
     Notebook? target = s.notebooks.length == 1 ? s.notebooks.first : null;
-    target ??= await showModalBottomSheet<Notebook>(context: context, backgroundColor: C.panel, shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20)), side: BorderSide(color: C.ink, width: 2.5)), builder: (c) => SafeArea(child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+    target ??= await showModalBottomSheet<Notebook>(context: context, backgroundColor: C.panel, shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20)), side: const BorderSide(color: C.line, width: 1)), builder: (c) => SafeArea(child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
       Padding(padding: const EdgeInsets.all(16), child: Text('Add the PDF to which notebook?', style: serif(22))),
       for (final n in s.notebooks) ListTile(leading: const Icon(Icons.menu_book_outlined), title: Text(n.title), subtitle: n.folder.isEmpty ? null : Text(n.folder), onTap: () => Navigator.pop(c, n)),
       const SizedBox(height: 8),

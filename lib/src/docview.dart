@@ -9,7 +9,7 @@ void showPaper(BuildContext context, Paper x) => showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: C.panel,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20)), side: BorderSide(color: C.ink, width: 2.5)),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20)), side: const BorderSide(color: C.line, width: 1)),
       builder: (_) => DraggableScrollableSheet(
         expand: false, initialChildSize: .6, maxChildSize: .92,
         builder: (_, scroll) => ListView(controller: scroll, padding: const EdgeInsets.all(24), children: [
@@ -62,7 +62,7 @@ class Cited extends StatelessWidget {
               onTap: () => showPaper(context, refs[n - 1]),
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                decoration: BoxDecoration(color: C.green, borderRadius: BorderRadius.circular(6), border: Border.all(color: C.ink, width: 1.5)),
+                decoration: BoxDecoration(color: C.green, borderRadius: BorderRadius.circular(6), border: Border.all(color: C.line, width: 1)),
                 child: Text('$n', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: C.ink)),
               ),
             ),
@@ -140,7 +140,7 @@ class _FlashViewState extends State<FlashView> {
         onTap: () => setState(() => back = !back),
         child: Container(
           height: 260, width: double.infinity, padding: const EdgeInsets.all(28), alignment: Alignment.center,
-          decoration: BoxDecoration(color: back ? C.slip : C.panel, borderRadius: BorderRadius.circular(16), border: Border.all(color: C.ink, width: 2.5), boxShadow: const [BoxShadow(color: C.ink, offset: Offset(6, 6))]),
+          decoration: BoxDecoration(color: back ? C.slip : C.panel, borderRadius: BorderRadius.circular(16), border: Border.all(color: C.line, width: 1), boxShadow: softShadow),
           child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
             Lb(back ? 'Answer' : 'Question · tap to flip'),
             const SizedBox(height: 14),

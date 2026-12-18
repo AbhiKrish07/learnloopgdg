@@ -83,7 +83,7 @@ class _CanvasPageState extends State<CanvasPage> {
           },
           child: Container(
             padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(color: n.section ? C.slip.withValues(alpha: .5) : C.panel, borderRadius: BorderRadius.circular(14), border: Border.all(color: linkFrom == n.id ? C.accent : C.ink, width: 2.5), boxShadow: n.section ? null : const [BoxShadow(color: C.ink, offset: Offset(4, 4))]),
+            decoration: BoxDecoration(color: n.section ? C.slip.withValues(alpha: .5) : C.panel, borderRadius: BorderRadius.circular(14), border: Border.all(color: linkFrom == n.id ? C.blue : C.line, width: linkFrom == n.id ? 2 : 1), boxShadow: n.section ? null : softShadow),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(n.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800)),
               if (n.body.isNotEmpty) Expanded(child: Text(n.body, overflow: TextOverflow.fade, style: const TextStyle(color: C.mute, fontSize: 13, height: 1.35))),

@@ -163,7 +163,7 @@ class _NotebookScreenState extends State<NotebookScreen> {
   void _picker() => showModalBottomSheet(
         context: context,
         backgroundColor: C.panel,
-        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20)), side: BorderSide(color: C.ink, width: 2.5)),
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20)), side: const BorderSide(color: C.line, width: 1)),
         builder: (ctx) => Padding(
           padding: const EdgeInsets.all(24),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -214,7 +214,7 @@ class _NotebookScreenState extends State<NotebookScreen> {
 
   Widget _top(bool narrow) => Container(
         padding: const EdgeInsets.fromLTRB(4, 6, 12, 6),
-        decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: C.ink, width: 2)), color: C.panel),
+        decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: C.line, width: 1)), color: C.panel),
         child: Row(children: [
           IconButton(tooltip: 'Library', onPressed: () => Navigator.pop(context), icon: const Icon(Icons.arrow_back_rounded)),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -330,7 +330,7 @@ class _NotebookScreenState extends State<NotebookScreen> {
         for (final c in penColors)
           GestureDetector(
             onTap: () { setState(() => color = c); set(() {}); },
-            child: Container(width: 34, height: 34, decoration: BoxDecoration(color: Color(c), shape: BoxShape.circle, border: Border.all(color: C.ink, width: color == c ? 4 : 2))),
+            child: Container(width: 34, height: 34, decoration: BoxDecoration(color: Color(c), shape: BoxShape.circle, border: Border.all(color: color == c ? C.blue : C.line, width: color == c ? 3 : 1))),
           ),
       ]);
 
@@ -338,7 +338,7 @@ class _NotebookScreenState extends State<NotebookScreen> {
         context: context,
         isScrollControlled: true,
         backgroundColor: C.panel,
-        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20)), side: BorderSide(color: C.ink, width: 2.5)),
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20)), side: const BorderSide(color: C.line, width: 1)),
         builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
           Widget chips<T>(Map<T, String> m, T cur, void Function(T) pick) => Wrap(spacing: 10, runSpacing: 10, children: [for (final e in m.entries) NbChip(e.value, on: cur == e.key, onTap: () { pick(e.key); set(() {}); })]);
           final colourAndWidth = [
@@ -395,7 +395,7 @@ class _NotebookScreenState extends State<NotebookScreen> {
           button: true, selected: tool == id, label: tip,
           child: GestureDetector(
             onTap: () => _pickTool(id),
-            child: Container(width: 44, height: 44, decoration: BoxDecoration(color: tool == id ? C.accent : C.panel, borderRadius: BorderRadius.circular(12), border: Border.all(color: C.ink, width: 2)), child: Icon(icon, size: 22, color: C.ink)),
+            child: Container(width: 44, height: 44, decoration: BoxDecoration(color: tool == id ? C.accent : C.panel, borderRadius: BorderRadius.circular(12), border: Border.all(color: tool == id ? C.blue : C.line, width: 1)), child: Icon(icon, size: 22, color: tool == id ? C.blue : C.ink)),
           ),
         )),
       );
@@ -410,7 +410,7 @@ class _NotebookScreenState extends State<NotebookScreen> {
         Container(width: 2, height: 28, margin: const EdgeInsets.symmetric(horizontal: 6), color: C.ink.withValues(alpha: .2)),
         // Quick colour dots for the drawing tools.
         if (const {'pen', 'marker', 'shape'}.contains(tool))
-          for (final c in penColors.take(5)) GestureDetector(onTap: () => setState(() => color = c), child: Container(width: 26, height: 26, margin: const EdgeInsets.only(right: 7), decoration: BoxDecoration(color: Color(c), shape: BoxShape.circle, border: Border.all(color: C.ink, width: color == c ? 4 : 2)))),
+          for (final c in penColors.take(5)) GestureDetector(onTap: () => setState(() => color = c), child: Container(width: 26, height: 26, margin: const EdgeInsets.only(right: 7), decoration: BoxDecoration(color: Color(c), shape: BoxShape.circle, border: Border.all(color: color == c ? C.blue : C.line, width: color == c ? 3 : 1)))),
         Row(mainAxisSize: MainAxisSize.min, children: [
         ic(Icons.undo_rounded, 'Undo', st?.canUndo == true ? () { st!.undo(); setState(() {}); } : null),
         ic(Icons.redo_rounded, 'Redo', st?.canRedo == true ? () { st!.redo(); setState(() {}); } : null),
@@ -463,7 +463,7 @@ class _NotebookScreenState extends State<NotebookScreen> {
   void _stickers() => showModalBottomSheet(
         context: context,
         backgroundColor: C.panel,
-        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20)), side: BorderSide(color: C.ink, width: 2.5)),
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20)), side: const BorderSide(color: C.line, width: 1)),
         builder: (ctx) => Padding(
           padding: const EdgeInsets.all(24),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -481,7 +481,7 @@ class _NotebookScreenState extends State<NotebookScreen> {
                     await Future.delayed(const Duration(milliseconds: 50));
                     sheet.currentState?.addSticker(e);
                   },
-                  child: Container(width: 56, height: 56, alignment: Alignment.center, decoration: BoxDecoration(color: C.bg, borderRadius: BorderRadius.circular(12), border: Border.all(color: C.ink, width: 2)), child: Text(e, style: const TextStyle(fontSize: 28))),
+                  child: Container(width: 56, height: 56, alignment: Alignment.center, decoration: BoxDecoration(color: C.bg, borderRadius: BorderRadius.circular(12), border: Border.all(color: C.line, width: 1)), child: Text(e, style: const TextStyle(fontSize: 28))),
                 ),
             ]),
           ]),
@@ -505,7 +505,7 @@ class _NotebookScreenState extends State<NotebookScreen> {
       content: SizedBox(width: 400, child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
         const Text('Anyone with this code can open their own read-only copy of this notebook as it is now. Voice recordings are not included. Share again to update the copy; stop sharing to turn the code off.', style: TextStyle(height: 1.4)),
         const SizedBox(height: 12),
-        Container(padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: C.bg, borderRadius: BorderRadius.circular(10), border: Border.all(color: C.ink, width: 2)), child: SelectableText(code, style: const TextStyle(fontWeight: FontWeight.w700))),
+        Container(padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: C.bg, borderRadius: BorderRadius.circular(10), border: Border.all(color: C.line, width: 1)), child: SelectableText(code, style: const TextStyle(fontWeight: FontWeight.w700))),
       ])),
       actions: [
         TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('Stop sharing')),
@@ -522,7 +522,7 @@ class _NotebookScreenState extends State<NotebookScreen> {
         context: context,
         isScrollControlled: true,
         backgroundColor: C.panel,
-        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20)), side: BorderSide(color: C.ink, width: 2.5)),
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20)), side: const BorderSide(color: C.line, width: 1)),
         builder: (ctx) => _RecordingsSheet(nb: nb, onChanged: () { s.changed(); if (mounted) setState(() {}); }),
       );
 
@@ -572,7 +572,7 @@ class _NotebookScreenState extends State<NotebookScreen> {
   void _paperSheet() => showModalBottomSheet(
         context: context,
         backgroundColor: C.panel,
-        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20)), side: BorderSide(color: C.ink, width: 2.5)),
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20)), side: const BorderSide(color: C.line, width: 1)),
         builder: (ctx) => StatefulBuilder(builder: (ctx, set) => Padding(
           padding: const EdgeInsets.all(24),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -598,7 +598,7 @@ class _NotebookScreenState extends State<NotebookScreen> {
         context: context,
         isScrollControlled: true,
         backgroundColor: C.panel,
-        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20)), side: BorderSide(color: C.ink, width: 2.5)),
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20)), side: const BorderSide(color: C.line, width: 1)),
         builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
           void edit(VoidCallback f) { f(); nb.updated = DateTime.now(); s.changed(); set(() {}); setState(() { pageIx = pageIx.clamp(0, nb.pages.length - 1); }); }
           return SafeArea(child: ConstrainedBox(
@@ -624,7 +624,7 @@ class _NotebookScreenState extends State<NotebookScreen> {
                   return Container(
                     key: ValueKey(p.id),
                     margin: const EdgeInsets.only(bottom: 10),
-                    decoration: BoxDecoration(color: i == pageIx ? C.accent.withValues(alpha: .25) : C.bg, borderRadius: BorderRadius.circular(12), border: Border.all(color: C.ink, width: 2)),
+                    decoration: BoxDecoration(color: i == pageIx ? C.accent.withValues(alpha: .25) : C.bg, borderRadius: BorderRadius.circular(12), border: Border.all(color: C.line, width: 1)),
                     child: ListTile(
                       onTap: () { setState(() => pageIx = i); Navigator.pop(ctx); },
                       leading: SizedBox(width: 52, child: PageThumb(p)),
@@ -663,7 +663,7 @@ class _NotebookScreenState extends State<NotebookScreen> {
       context: context,
       isScrollControlled: true,
       backgroundColor: C.panel,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20)), side: BorderSide(color: C.ink, width: 2.5)),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20)), side: const BorderSide(color: C.line, width: 1)),
       builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
         final term = q.text.trim().toLowerCase();
         final hits = <(int, String)>[];
@@ -823,7 +823,7 @@ class _RecordingsSheetState extends State<_RecordingsSheet> {
             for (final r in list)
               Container(
                 margin: const EdgeInsets.only(bottom: 8),
-                decoration: BoxDecoration(color: C.bg, borderRadius: BorderRadius.circular(12), border: Border.all(color: C.ink, width: 2)),
+                decoration: BoxDecoration(color: C.bg, borderRadius: BorderRadius.circular(12), border: Border.all(color: C.line, width: 1)),
                 child: ListTile(
                   title: Text(r.title, style: const TextStyle(fontWeight: FontWeight.w700)),
                   subtitle: Text('${_t(r.secs)}${AudioStore.has(r.id) ? '' : ' · on another device'}'),

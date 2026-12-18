@@ -137,7 +137,7 @@ class _StudioViewState extends State<StudioView> {
           if (label != null || asking)
             Container(
               width: double.infinity, margin: const EdgeInsets.only(bottom: 16), padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(color: C.slip, borderRadius: BorderRadius.circular(12), border: Border.all(color: C.ink, width: 2)),
+              decoration: BoxDecoration(color: C.slip, borderRadius: BorderRadius.circular(12), border: Border.all(color: C.line, width: 1)),
               child: Row(children: [
                 const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.5, color: C.ink)),
                 const SizedBox(width: 12),

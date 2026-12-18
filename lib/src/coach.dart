@@ -85,7 +85,7 @@ class CoachPanelState extends State<CoachPanel> {
     final shown = cards.where((c) => switch (chip) { 'Wonder' => c.kind == 'questions', 'Visualize' => c.kind == 'sim', 'Recall' => c.kind == 'quiz', 'Study' => c.kind == 'note', _ => c.kind == 'text' || c.kind == 'answer' }).toList();
     return Container(
       constraints: BoxConstraints(maxHeight: (MediaQuery.sizeOf(context).height * .62).clamp(320, 640).toDouble()),
-      decoration: BoxDecoration(color: C.panel, borderRadius: BorderRadius.circular(18), border: Border.all(color: C.ink, width: 2.5), boxShadow: const [BoxShadow(color: C.ink, offset: Offset(6, 6))]),
+      decoration: BoxDecoration(color: C.panel, borderRadius: BorderRadius.circular(18), border: Border.all(color: C.line, width: 1), boxShadow: softShadow),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 14, 8, 8),
@@ -141,7 +141,7 @@ class CoachPanelState extends State<CoachPanel> {
   Widget _slip(Flag f) => Container(
         margin: const EdgeInsets.only(bottom: 12),
         padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(color: C.slip, borderRadius: BorderRadius.circular(14), border: Border.all(color: C.ink, width: 2.5)),
+        decoration: BoxDecoration(color: C.slip, borderRadius: BorderRadius.circular(14), border: Border.all(color: C.line, width: 1)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Lb(f.pattern.isNotEmpty ? 'Slip: ${f.pattern}' : 'Slip on your page', color: C.ink),
           const SizedBox(height: 6),
@@ -187,7 +187,7 @@ class _Face extends StatelessWidget {
   const _Face(this.size);
   final double size;
   @override
-  Widget build(BuildContext context) => Container(width: size, height: size, decoration: BoxDecoration(color: C.accent, shape: BoxShape.circle, border: Border.all(color: C.ink, width: 2.5)), child: Icon(Icons.sentiment_satisfied_alt_rounded, size: size * .6, color: C.ink));
+  Widget build(BuildContext context) => Container(width: size, height: size, decoration: BoxDecoration(color: C.accent, shape: BoxShape.circle, border: Border.all(color: C.line, width: 1)), child: Icon(Icons.sentiment_satisfied_alt_rounded, size: size * .6, color: C.ink));
 }
 
 class CoachOrb extends StatelessWidget {
@@ -198,12 +198,12 @@ class CoachOrb extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.center, children: [
         if (bubble.isNotEmpty)
-          Flexible(child: Container(constraints: const BoxConstraints(maxWidth: 240), margin: const EdgeInsets.only(right: 12), padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10), decoration: BoxDecoration(color: C.panel, borderRadius: BorderRadius.circular(12), border: Border.all(color: C.ink, width: 2.5), boxShadow: const [BoxShadow(color: C.ink, offset: Offset(3, 3))]), child: Text(bubble, style: const TextStyle(fontSize: 14, height: 1.4)))),
+          Flexible(child: Container(constraints: const BoxConstraints(maxWidth: 240), margin: const EdgeInsets.only(right: 12), padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10), decoration: BoxDecoration(color: C.panel, borderRadius: BorderRadius.circular(12), border: Border.all(color: C.line, width: 1), boxShadow: softShadow), child: Text(bubble, style: const TextStyle(fontSize: 14, height: 1.4)))),
         Semantics(button: true, label: count > 0 ? 'Open coach, $count to check' : 'Open coach', excludeSemantics: true, child: GestureDetector(
           onTap: onTap,
           child: Stack(clipBehavior: Clip.none, children: [
             Buddy(size: 76, mood: count > 0 ? Mood.alert : Mood.idle),
-            if (count > 0) Positioned(top: -4, right: -4, child: Container(width: 24, height: 24, alignment: Alignment.center, decoration: BoxDecoration(color: C.warn, shape: BoxShape.circle, border: Border.all(color: C.ink, width: 2)), child: Text('$count', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)))),
+            if (count > 0) Positioned(top: -4, right: -4, child: Container(width: 24, height: 24, alignment: Alignment.center, decoration: BoxDecoration(color: C.warn, shape: BoxShape.circle, border: Border.all(color: C.line, width: 1)), child: Text('$count', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)))),
           ]),
         )),
       ]);
@@ -214,7 +214,7 @@ Future<String?> showHints(BuildContext context, Store store, Notebook nb, NbPage
       context: context,
       isScrollControlled: true,
       backgroundColor: C.panel,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20)), side: BorderSide(color: C.ink, width: 2.5)),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20)), side: const BorderSide(color: C.line, width: 1)),
       builder: (ctx) => _HintSheet(store, nb, page, f),
     );
 
@@ -255,7 +255,7 @@ class _HintSheetState extends State<_HintSheet> {
             const SizedBox(height: 14),
             const Lb('Flagged text'),
             const SizedBox(height: 6),
-            Container(width: double.infinity, padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: C.slip, borderRadius: BorderRadius.circular(10), border: Border.all(color: C.ink, width: 2)), child: Text(f.quote, style: const TextStyle(fontSize: 16))),
+            Container(width: double.infinity, padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: C.slip, borderRadius: BorderRadius.circular(10), border: Border.all(color: C.line, width: 1)), child: Text(f.quote, style: const TextStyle(fontSize: 16))),
           ],
           const SizedBox(height: 14),
           Text('Why: it looks like ${f.pattern.isEmpty ? 'a slip' : '"${f.pattern}"'}${f.concept.isEmpty ? '' : ' in ${f.concept}'}. The Coach can be wrong, so you decide.', style: const TextStyle(color: C.mute, height: 1.5)),
@@ -351,7 +351,7 @@ class _RetestState extends State<_Retest> {
                   if (result != null)
                     Container(
                       padding: const EdgeInsets.all(14), margin: const EdgeInsets.only(bottom: 14),
-                      decoration: BoxDecoration(color: result!['correct'] == true ? const Color(0xFFC9F0D6) : C.slip, borderRadius: BorderRadius.circular(12), border: Border.all(color: C.ink, width: 2.5)),
+                      decoration: BoxDecoration(color: result!['correct'] == true ? const Color(0xFFC9F0D6) : C.slip, borderRadius: BorderRadius.circular(12), border: Border.all(color: C.line, width: 1)),
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(result!['correct'] == true ? 'Passed' : 'Not yet', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)), const SizedBox(height: 4), Text('${result!['feedback']}', style: const TextStyle(height: 1.45))]),
                     ),
                   Row(children: [

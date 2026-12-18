@@ -94,7 +94,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ValueListenableBuilder<Pet>(valueListenable: petChoice, builder: (_, cur, __) => Wrap(spacing: 14, runSpacing: 14, children: [
                     for (final p in Pet.values) GestureDetector(
                       onTap: () => setPet(widget.store.prefs, p),
-                      child: Container(width: 96, padding: const EdgeInsets.symmetric(vertical: 10), decoration: BoxDecoration(color: cur == p ? C.accent : C.panel, borderRadius: BorderRadius.circular(14), border: Border.all(color: C.ink, width: cur == p ? 3 : 1.5)), child: Column(children: [
+                      child: Container(width: 96, padding: const EdgeInsets.symmetric(vertical: 10), decoration: BoxDecoration(color: cur == p ? C.accent : C.panel, borderRadius: BorderRadius.circular(14), border: Border.all(color: cur == p ? C.blue : C.line, width: cur == p ? 2 : 1)), child: Column(children: [
                         _PetPreview(p), const SizedBox(height: 4), Text(petName(p), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
                       ])),
                     ),
