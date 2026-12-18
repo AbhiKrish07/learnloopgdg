@@ -48,7 +48,7 @@ ThemeData buildTheme() {
       contentTextStyle: const TextStyle(color: Colors.white),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
     ),
-    dialogTheme: DialogThemeData(backgroundColor: C.panel, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: C.line, width: 1))),
+    dialogTheme: DialogThemeData(backgroundColor: C.panel, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30), side: const BorderSide(color: C.line, width: 1))),
   );
 }
 
@@ -98,8 +98,8 @@ class NbRow extends StatelessWidget {
   final EdgeInsets padding;
   @override
   Widget build(BuildContext context) => Container(
-        decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(12), border: Border.all(color: border, width: 1)),
-        child: Material(color: Colors.transparent, borderRadius: BorderRadius.circular(11), clipBehavior: Clip.antiAlias, child: InkWell(onTap: onTap, child: Padding(padding: padding, child: child))),
+        decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(18), border: Border.all(color: border, width: 1)),
+        child: Material(color: Colors.transparent, borderRadius: BorderRadius.circular(17), clipBehavior: Clip.antiAlias, child: InkWell(onTap: onTap, child: Padding(padding: padding, child: child))),
       );
 }
 

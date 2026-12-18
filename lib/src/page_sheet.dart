@@ -690,7 +690,7 @@ class PageSheetState extends State<PageSheet> {
       context: context,
       builder: (ctx) => StatefulBuilder(builder: (ctx, set) => AlertDialog(
         backgroundColor: C.panel,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: C.line, width: 1)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30), side: const BorderSide(color: C.line, width: 1)),
         title: Text(isNew ? 'New text box' : 'Edit text box', style: serif(22)),
         content: SizedBox(
           width: 420,

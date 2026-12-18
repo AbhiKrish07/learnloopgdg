@@ -85,7 +85,7 @@ class CoachPanelState extends State<CoachPanel> {
     final shown = cards.where((c) => switch (chip) { 'Wonder' => c.kind == 'questions', 'Visualize' => c.kind == 'sim', 'Recall' => c.kind == 'quiz', 'Study' => c.kind == 'note', _ => c.kind == 'text' || c.kind == 'answer' }).toList();
     return Container(
       constraints: BoxConstraints(maxHeight: (MediaQuery.sizeOf(context).height * .62).clamp(320, 640).toDouble()),
-      decoration: BoxDecoration(color: C.panel, borderRadius: BorderRadius.circular(18), border: Border.all(color: C.line, width: 1), boxShadow: softShadow),
+      decoration: BoxDecoration(color: C.panel, borderRadius: BorderRadius.circular(28), border: Border.all(color: C.line, width: 1), boxShadow: softShadow),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 14, 8, 8),
@@ -214,7 +214,7 @@ Future<String?> showHints(BuildContext context, Store store, Notebook nb, NbPage
       context: context,
       isScrollControlled: true,
       backgroundColor: C.panel,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20)), side: const BorderSide(color: C.line, width: 1)),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(30)), side: const BorderSide(color: C.line, width: 1)),
       builder: (ctx) => _HintSheet(store, nb, page, f),
     );
 

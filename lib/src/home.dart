@@ -134,7 +134,7 @@ class _LibraryState extends State<Library> {
   }
 
   Future<void> _move(Notebook nb) async {
-    final pick = await showModalBottomSheet<String>(context: context, backgroundColor: C.panel, shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20)), side: const BorderSide(color: C.line, width: 1)), builder: (c) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
+    final pick = await showModalBottomSheet<String>(context: context, backgroundColor: C.panel, shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(30)), side: const BorderSide(color: C.line, width: 1)), builder: (c) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
       Padding(padding: const EdgeInsets.all(16), child: Text('Move to folder', style: serif(22))),
       ListTile(leading: const Icon(Icons.folder_off_outlined), title: const Text('No folder'), selected: nb.folder.isEmpty, onTap: () => Navigator.pop(c, '')),
       for (final f in s.folders) ListTile(leading: const Icon(Icons.folder_outlined), title: Text(f), selected: nb.folder == f, onTap: () => Navigator.pop(c, f)),
@@ -153,7 +153,7 @@ class _LibraryState extends State<Library> {
 
   /// Long press: rename, change cover colour, duplicate.
   Future<void> _more(Notebook nb) async {
-    final pick = await showModalBottomSheet<String>(context: context, backgroundColor: C.panel, shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20)), side: const BorderSide(color: C.line, width: 1)), builder: (c) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
+    final pick = await showModalBottomSheet<String>(context: context, backgroundColor: C.panel, shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(30)), side: const BorderSide(color: C.line, width: 1)), builder: (c) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
       Padding(padding: const EdgeInsets.all(16), child: Text(nb.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: serif(22))),
       ListTile(leading: const Icon(Icons.edit_outlined), title: const Text('Rename'), onTap: () => Navigator.pop(c, 'rename')),
       ListTile(leading: const Icon(Icons.copy_all_outlined), title: const Text('Duplicate'), onTap: () => Navigator.pop(c, 'dup')),
@@ -424,7 +424,7 @@ class _FilesViewState extends State<FilesView> {
   Future<void> _addPdf() async {
     final s = widget.s;
     Notebook? target = s.notebooks.length == 1 ? s.notebooks.first : null;
-    target ??= await showModalBottomSheet<Notebook>(context: context, backgroundColor: C.panel, shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20)), side: const BorderSide(color: C.line, width: 1)), builder: (c) => SafeArea(child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+    target ??= await showModalBottomSheet<Notebook>(context: context, backgroundColor: C.panel, shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(30)), side: const BorderSide(color: C.line, width: 1)), builder: (c) => SafeArea(child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
       Padding(padding: const EdgeInsets.all(16), child: Text('Add the PDF to which notebook?', style: serif(22))),
       for (final n in s.notebooks) ListTile(leading: const Icon(Icons.menu_book_outlined), title: Text(n.title), subtitle: n.folder.isEmpty ? null : Text(n.folder), onTap: () => Navigator.pop(c, n)),
       const SizedBox(height: 8),

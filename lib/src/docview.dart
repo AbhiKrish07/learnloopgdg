@@ -9,7 +9,7 @@ void showPaper(BuildContext context, Paper x) => showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: C.panel,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20)), side: const BorderSide(color: C.line, width: 1)),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(30)), side: const BorderSide(color: C.line, width: 1)),
       builder: (_) => DraggableScrollableSheet(
         expand: false, initialChildSize: .6, maxChildSize: .92,
         builder: (_, scroll) => ListView(controller: scroll, padding: const EdgeInsets.all(24), children: [

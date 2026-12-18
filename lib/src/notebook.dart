@@ -163,7 +163,7 @@ class _NotebookScreenState extends State<NotebookScreen> {
   void _picker() => showModalBottomSheet(
         context: context,
         backgroundColor: C.panel,
-        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20)), side: const BorderSide(color: C.line, width: 1)),
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(30)), side: const BorderSide(color: C.line, width: 1)),
         builder: (ctx) => Padding(
           padding: const EdgeInsets.all(24),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -343,7 +343,7 @@ class _NotebookScreenState extends State<NotebookScreen> {
         context: context,
         isScrollControlled: true,
         backgroundColor: C.panel,
-        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20)), side: const BorderSide(color: C.line, width: 1)),
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(30)), side: const BorderSide(color: C.line, width: 1)),
         builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
           Widget chips<T>(Map<T, String> m, T cur, void Function(T) pick) => Wrap(spacing: 10, runSpacing: 10, children: [for (final e in m.entries) NbChip(e.value, on: cur == e.key, onTap: () { pick(e.key); set(() {}); })]);
           final colourAndWidth = [
@@ -474,7 +474,7 @@ class _NotebookScreenState extends State<NotebookScreen> {
   void _stickers() => showModalBottomSheet(
         context: context,
         backgroundColor: C.panel,
-        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20)), side: const BorderSide(color: C.line, width: 1)),
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(30)), side: const BorderSide(color: C.line, width: 1)),
         builder: (ctx) => Padding(
           padding: const EdgeInsets.all(24),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -533,7 +533,7 @@ class _NotebookScreenState extends State<NotebookScreen> {
         context: context,
         isScrollControlled: true,
         backgroundColor: C.panel,
-        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20)), side: const BorderSide(color: C.line, width: 1)),
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(30)), side: const BorderSide(color: C.line, width: 1)),
         builder: (ctx) => _RecordingsSheet(nb: nb, onChanged: () { s.changed(); if (mounted) setState(() {}); }),
       );
 
@@ -583,7 +583,7 @@ class _NotebookScreenState extends State<NotebookScreen> {
   void _paperSheet() => showModalBottomSheet(
         context: context,
         backgroundColor: C.panel,
-        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20)), side: const BorderSide(color: C.line, width: 1)),
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(30)), side: const BorderSide(color: C.line, width: 1)),
         builder: (ctx) => StatefulBuilder(builder: (ctx, set) => Padding(
           padding: const EdgeInsets.all(24),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -609,7 +609,7 @@ class _NotebookScreenState extends State<NotebookScreen> {
         context: context,
         isScrollControlled: true,
         backgroundColor: C.panel,
-        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20)), side: const BorderSide(color: C.line, width: 1)),
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(30)), side: const BorderSide(color: C.line, width: 1)),
         builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
           void edit(VoidCallback f) { f(); nb.updated = DateTime.now(); s.changed(); set(() {}); setState(() { pageIx = pageIx.clamp(0, nb.pages.length - 1); }); }
           return SafeArea(child: ConstrainedBox(
@@ -674,7 +674,7 @@ class _NotebookScreenState extends State<NotebookScreen> {
       context: context,
       isScrollControlled: true,
       backgroundColor: C.panel,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20)), side: const BorderSide(color: C.line, width: 1)),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(30)), side: const BorderSide(color: C.line, width: 1)),
       builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
         final term = q.text.trim().toLowerCase();
         final hits = <(int, String)>[];
