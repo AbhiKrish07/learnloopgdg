@@ -233,10 +233,121 @@ class MindView extends StatelessWidget {
 
 Widget artifactBody(Artifact a, {void Function(int, int)? onScore}) {
   switch (a.kind) {
+    case 'feed': return FeedView(a.data['cards'] as List, onScore: onScore);
     case 'flashcards': return FlashView(a.data['cards'] as List);
     case 'quiz': return QuizView(a.data['questions'] as List, onScore: onScore);
     case 'mindmap': return MindView(a.data);
     case 'sim': return SimCard(Sim.fromJson(a.data), badge: '');
     default: return DocView(a);
+  }
+}
+
+
+/// A scrollable study feed: swipe up for the next card. Cards are key ideas, flashcards and quick questions.
+class FeedView extends StatefulWidget {
+  const FeedView(this.cards, {super.key, this.onScore});
+  final List cards;
+  final void Function(int right, int total)? onScore;
+  @override
+  State<FeedView> createState() => _FeedViewState();
+}
+
+class _FeedViewState extends State<FeedView> {
+  final ctl = PageController();
+  final picked = <int, int>{};
+  final flipped = <int>{};
+  int at = 0;
+
+  int get _questions => widget.cards.where((c) => (c as Map)['type'] == 'question').length;
+
+  @override
+  void dispose() { ctl.dispose(); super.dispose(); }
+
+  void _go(int to) {
+    if (to < 0 || to >= widget.cards.length) return;
+    ctl.animateToPage(to, duration: const Duration(milliseconds: 280), curve: Curves.easeOut);
+  }
+
+  void _answer(int i, int o) {
+    setState(() => picked[i] = o);
+    if (picked.length == _questions) {
+      final right = picked.entries.where((e) => (widget.cards[e.key] as Map)['answer'] == e.value).length;
+      widget.onScore?.call(right, _questions);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final h = (MediaQuery.sizeOf(context).height * .68).clamp(420.0, 640.0);
+    return Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 520), child: Column(children: [
+      Row(children: [
+        Text('${at + 1} of ${widget.cards.length}', style: const TextStyle(color: C.mute, fontWeight: FontWeight.w600)),
+        const Spacer(),
+        IconButton(tooltip: 'Previous card', onPressed: at > 0 ? () => _go(at - 1) : null, icon: const Icon(Icons.keyboard_arrow_up_rounded)),
+        IconButton(tooltip: 'Next card', onPressed: at < widget.cards.length - 1 ? () => _go(at + 1) : null, icon: const Icon(Icons.keyboard_arrow_down_rounded)),
+      ]),
+      SizedBox(
+        height: h,
+        child: PageView.builder(
+          controller: ctl,
+          scrollDirection: Axis.vertical,
+          itemCount: widget.cards.length,
+          onPageChanged: (i) => setState(() => at = i),
+          itemBuilder: (_, i) => Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: _card(i)),
+        ),
+      ),
+      const SizedBox(height: 6),
+      Text(at == widget.cards.length - 1 ? (_questions > 0 && picked.length == _questions ? 'You reached the end.' : 'Last card') : 'Swipe up for the next card', style: const TextStyle(color: C.mute, fontSize: 13)),
+    ])));
+  }
+
+  Widget _card(int i) {
+    final c = widget.cards[i] as Map;
+    final type = c['type'] as String;
+    final color = C.covers[i % 5];
+    final label = switch (type) { 'fact' => 'Key idea', 'flash' => 'Flashcard', _ => 'Quick question' };
+    Widget body;
+    if (type == 'question') {
+      final chosen = picked[i];
+      body = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(c['title'], style: serif(26, h: 1.2)),
+        const SizedBox(height: 16),
+        for (var o = 0; o < (c['options'] as List).length; o++)
+          Padding(padding: const EdgeInsets.only(bottom: 8), child: NbRow(
+            color: chosen == null ? C.panel : c['answer'] == o ? const Color(0xFFC9F0D6) : chosen == o ? const Color(0xFFFFD3C8) : C.panel,
+            onTap: chosen != null ? null : () => _answer(i, o),
+            child: Text((c['options'] as List)[o], style: const TextStyle(fontSize: 15, height: 1.3)),
+          )),
+        if (chosen != null && (c['text'] as String).isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text(c['text'], style: const TextStyle(height: 1.4))),
+      ]);
+    } else if (type == 'flash') {
+      final back = flipped.contains(i);
+      body = GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => setState(() => back ? flipped.remove(i) : flipped.add(i)),
+        child: SizedBox(width: double.infinity, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(back ? c['text'] : c['title'], style: serif(back ? 24 : 28, h: 1.25)),
+          const SizedBox(height: 16),
+          Text(back ? 'Tap to see the question' : 'Tap to see the answer', style: const TextStyle(color: C.mute, fontSize: 13)),
+        ])),
+      );
+    } else {
+      body = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(c['title'], style: serif(30, h: 1.15)),
+        const SizedBox(height: 14),
+        Text(c['text'], style: const TextStyle(fontSize: 19, height: 1.5)),
+      ]);
+    }
+    return Container(
+      key: ValueKey('feed$i'),
+      width: double.infinity,
+      padding: const EdgeInsets.all(26),
+      decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(30), boxShadow: softShadow),
+      child: LayoutBuilder(builder: (_, box) => SingleChildScrollView(physics: const ClampingScrollPhysics(), child: ConstrainedBox(constraints: BoxConstraints(minHeight: box.maxHeight), child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Lb(label, color: C.ink),
+        const SizedBox(height: 14),
+        body,
+      ])))),
+    );
   }
 }

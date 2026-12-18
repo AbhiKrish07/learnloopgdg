@@ -15,6 +15,7 @@ const _gens = [
   ('compare', 'Compare sources', Icons.compare_arrows_rounded),
   ('flashcards', 'Flashcards', Icons.style_outlined),
   ('quiz', 'Quiz', Icons.quiz_outlined),
+  ('feed', 'Study feed', Icons.swipe_vertical_rounded),
   ('mindmap', 'Mind map', Icons.account_tree_outlined),
   ('sim', 'Simulation', Icons.show_chart_rounded),
 ];
@@ -94,6 +95,7 @@ class _StudioViewState extends State<StudioView> {
       switch (kind) {
         case 'flashcards': return c.flashcards(nb);
         case 'quiz': return c.quizArtifact(nb);
+        case 'feed': return c.feed(nb);
         case 'mindmap': return c.mindmap(nb);
         case 'sim': return c.simArtifact(nb, nb.concept.isNotEmpty ? nb.concept : nb.title);
         default: return c.document(kind, nb, only: sel);

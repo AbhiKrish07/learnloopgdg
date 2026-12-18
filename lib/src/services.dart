@@ -769,6 +769,19 @@ class Coach {
     return Artifact(id: newId('ar'), kind: 'quiz', title: 'Quiz', data: await quiz(evidenceBlock(ev), n: 6));
   }
 
+  /// A scrollable feed of short cards: key ideas, flashcards and quick questions, all from the sources.
+  Future<Artifact> feed(Notebook nb) async {
+    final ev = evidenceFor(nb);
+    if (ev.isEmpty) throw AiException('Add a source or write some typed notes first.');
+    final d = await _lite.json(
+      'Turn the material into a scrollable study feed of 12 short cards of three types. "fact": one key or surprising idea (title up to 8 words, text up to 35 words). '
+      '"flash": a flashcard (title is the question, text is the short answer). "question": a multiple-choice question (title is the question, "options" has 4 choices, "answer" is the 0-based index of the right one, text is a one-line reason). '
+      'Start with a fact, never put two questions in a row, and use only the material. Schema: {"cards":[{"type":"fact","title":"","text":"","options":[],"answer":0}]}',
+      '<sources>\n${evidenceBlock(ev)}\n</sources>',
+    );
+    return Artifact(id: newId('ar'), kind: 'feed', title: 'Study feed', data: {'cards': feedCards(d['cards'])});
+  }
+
   Future<Artifact> mindmap(Notebook nb) async {
     final ev = evidenceFor(nb);
     if (ev.isEmpty) throw AiException('Add a source or write some typed notes first.');
@@ -802,4 +815,28 @@ class Coach {
     }).replaceAll(RegExp(r'\[\[(\d+)\]\]'), r'[$1]');
     return Msg('assistant', text, refs: [for (final u in used) ev[u - 1]]);
   }
+}
+
+
+/// Keeps only well-formed feed cards. A question needs 2 or more options and a valid answer.
+List<Map<String, dynamic>> feedCards(Object? raw) {
+  final out = <Map<String, dynamic>>[];
+  for (final c in (raw as List? ?? [])) {
+    if (c is! Map) continue;
+    final type = '${c['type']}';
+    final title = (c['title'] as String? ?? '').trim();
+    final text = (c['text'] as String? ?? '').trim();
+    if (title.isEmpty) continue;
+    if (type == 'question') {
+      final opts = [for (final o in (c['options'] as List? ?? [])) '$o'];
+      final a = (c['answer'] as num?)?.toInt() ?? -1;
+      if (opts.length < 2 || a < 0 || a >= opts.length) continue;
+      out.add({'type': 'question', 'title': title, 'text': text, 'options': opts, 'answer': a});
+    } else if (type == 'fact' || type == 'flash') {
+      if (text.isEmpty) continue;
+      out.add({'type': type, 'title': title, 'text': text});
+    }
+  }
+  if (out.isEmpty) throw AiException('No cards came back. Try again.');
+  return out;
 }
