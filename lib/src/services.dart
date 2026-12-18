@@ -481,7 +481,7 @@ class Coach {
   late final Ai _lite = Ai(ai.cfg, light: true, client: ai._http);
 
   /// Spotter: looks for slips in a page and returns flags, never fixes.
-  Future<List<Flag>> spot(NbPage page, Notebook nb, {String? imagePng}) async {
+  Future<List<Flag>> spot(NbPage page, Notebook nb, {String? imagePng, String profile = ''}) async {
     final lines = page.text.split('\n');
     final numbered = [for (var i = 0; i < lines.length; i++) if (lines[i].trim().isNotEmpty) '${i + 1}: ${lines[i]}'].join('\n');
     final data = await _lite.json(
@@ -489,8 +489,9 @@ class Coach {
       'Most pages are fine, so the normal answer is an empty list. Only report a mistake you are certain of; unfinished work, style and anything debatable are NOT mistakes. Give "confidence" from 0 to 1. Never give the corrected answer: say what to look at. '
       'Each flag: "line" (the numbered typed line, or 0 if it is only in the handwriting image), "quote" (the exact wrong text), "message" (one or two short sentences), '
       '"pattern" (a short reusable label of the slip, e.g. "Adds rates instead of chaining them"), "concept" (short name), "y" (for handwriting only: vertical position 0-1100 on a 800x1100 page). '
+      '${profile.isEmpty ? '' : 'The <history> block is what this student has shown before. If a slip on this page repeats one listed there, reuse that exact pattern label and say in the message that it has come up before. History is context only: it never lowers the bar for certainty and never makes correct work a mistake. '}'
       'Schema: {"flags":[{"line":0,"quote":"","message":"","pattern":"","concept":"","y":0,"confidence":0.9}]}',
-      '<notes>\n${numbered.isEmpty ? '(no typed text)' : numbered}\n</notes>${imagePng != null ? '\nThe image is the handwritten ink on the same page.' : ''}',
+      '${profile.isEmpty ? '' : '<history>\n$profile\n</history>\n'}<notes>\n${numbered.isEmpty ? '(no typed text)' : numbered}\n</notes>${imagePng != null ? '\nThe image is the handwritten ink on the same page.' : ''}',
       imagePng: imagePng,
     );
     final out = <Flag>[];
@@ -514,11 +515,11 @@ class Coach {
   }
 
   /// Hint ladder: 1 hint, 2 question, 3 similar example, 4 the answer.
-  Future<String> hint(Flag f, int level, String pageText) async {
+  Future<String> hint(Flag f, int level, String pageText, {String profile = ''}) async {
     const names = {1: 'a short hint that points at where to look without revealing the fix', 2: 'one guiding question that lets the student find the error themselves',
         3: 'a similar worked example with different numbers (not their problem)', 4: 'the correct step and a one-line reason'};
     final data = await _lite.json(
-      'A student made this slip: "${f.message}" (${f.pattern}). Reply with ${names[level]}. Plain text, under 70 words. Schema: {"text":""}',
+      'A student made this slip: "${f.message}" (${f.pattern}). ${profile.isEmpty ? '' : 'What they have shown before (context only): $profile Use it to pitch the help: be briefer if they usually fix this, and name the habit if it keeps coming back. '}Reply with ${names[level]}. Plain text, under 70 words. Schema: {"text":""}',
       '<notes>\n${pageText.length > 2500 ? pageText.substring(0, 2500) : pageText}\n</notes>\nWrong text: ${f.quote}',
     );
     final t = (data['text'] as String? ?? '').trim();

@@ -96,7 +96,7 @@ class _NotebookScreenState extends State<NotebookScreen> {
     try {
       String? img;
       if (p.strokes.isNotEmpty) img = await renderInk(p.strokes);
-      final found = await Coach(Ai(s.cfg)).spot(p, nb, imagePng: img);
+      final found = await Coach(Ai(s.cfg)).spot(p, nb, imagePng: img, profile: s.learnerProfile(nb.concept));
       p.checkedHash = _hash(p);
       p.lastText = p.text;
       p.lastStrokes = p.strokes.length;

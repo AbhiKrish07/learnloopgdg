@@ -235,7 +235,7 @@ class _HintSheetState extends State<_HintSheet> {
   Future<void> _more() async {
     if (!await aiReady(context, widget.store)) return;
     setState(() => busy = true);
-    final t = await guarded(context, () => Coach(Ai(widget.store.cfg)).hint(widget.f, widget.f.hints.length + 1, '${widget.page.text}\n${widget.nb.noteText}'));
+    final t = await guarded(context, () => Coach(Ai(widget.store.cfg)).hint(widget.f, widget.f.hints.length + 1, '${widget.page.text}\n${widget.nb.noteText}', profile: widget.store.learnerProfile(widget.f.concept.isNotEmpty ? widget.f.concept : widget.nb.concept)));
     if (t != null) { widget.f.hints.add(t); widget.store.changed(); }
     if (mounted) setState(() => busy = false);
   }

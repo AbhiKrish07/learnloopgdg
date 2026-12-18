@@ -254,6 +254,41 @@ class Store extends ChangeNotifier {
     return seen;
   }
 
+  /// A short plain-text summary of what this student has shown on one concept: level, slips that keep coming back,
+  /// and retest results. Empty when there is no history yet. Sent to the AI as context, never as an instruction.
+  String learnerProfile(String concept) {
+    final c = concept.trim().toLowerCase();
+    if (c.isEmpty) return '';
+    final seen = <String, int>{}, open = <String, int>{};
+    var pass = 0, fail = 0, touched = false;
+    for (final e in evidence) {
+      if (e.concept.toLowerCase() != c) continue;
+      touched = true;
+      if (e.kind == 'retest_pass') pass++;
+      if (e.kind == 'retest_fail') fail++;
+    }
+    for (final n in notebooks) {
+      for (final p in n.pages) {
+        for (final f in p.flags) {
+          if (f.pattern.isEmpty || f.concept.toLowerCase() != c || f.status == 'dismissed' || f.status == 'disputed') continue;
+          touched = true;
+          seen[f.pattern] = (seen[f.pattern] ?? 0) + 1;
+          if (f.status != 'fixed') open[f.pattern] = (open[f.pattern] ?? 0) + 1;
+        }
+      }
+    }
+    if (!touched) return '';
+    final top = seen.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
+    final b = StringBuffer('Level on "$concept": ${levelNames[level(concept)]}.');
+    if (top.isNotEmpty) {
+      b.write(' Slips seen before: ');
+      b.write(top.take(3).map((e) => '"${e.key}" x${e.value}${(open[e.key] ?? 0) > 0 ? ' (not fixed yet)' : ' (fixed)'}').join('; '));
+      b.write('.');
+    }
+    if (pass + fail > 0) b.write(' Retests: $pass passed, $fail failed.');
+    return b.toString();
+  }
+
   Map<String, int> get patterns {
     final m = <String, int>{};
     for (final n in notebooks) {
