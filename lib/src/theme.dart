@@ -52,6 +52,18 @@ ThemeData buildTheme() {
   );
 }
 
+/// Lets shared widgets (fields, buttons, chips) switch to dark colours inside the dark Library.
+class DarkScope extends InheritedWidget {
+  const DarkScope({super.key, required this.dark, required super.child});
+  final bool dark;
+  static bool of(BuildContext c) => c.dependOnInheritedWidgetOfExactType<DarkScope>()?.dark ?? false;
+  @override
+  bool updateShouldNotify(DarkScope o) => o.dark != dark;
+}
+
+const darkPanel = Color(0xFF1E1E1E);
+const darkLine = Color(0xFF3A3A3A);
+
 const _hard = BorderSide(color: C.line, width: 1);
 
 class NbCard extends StatelessWidget {
@@ -101,13 +113,15 @@ class NbBtn extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final off = onTap == null || busy;
+    final dk = DarkScope.of(context);
+    final fg = dk ? C.bg : (primary ? Colors.white : C.ink);
     return Semantics(button: true, enabled: !off, label: label.isEmpty ? 'Send' : label, excludeSemantics: true, child: Opacity(
       opacity: off ? .5 : 1,
       child: Container(
         decoration: BoxDecoration(
-          color: primary ? C.ink : C.panel,
+          color: dk ? (primary ? Colors.transparent : darkPanel) : (primary ? C.ink : C.panel),
           borderRadius: BorderRadius.circular(99),
-          border: Border.all(color: primary ? C.ink : C.line, width: 1),
+          border: Border.all(color: dk ? (primary ? C.bg : darkLine) : (primary ? C.ink : C.line), width: 1),
         ),
         child: Material(
           color: Colors.transparent,
@@ -119,10 +133,10 @@ class NbBtn extends StatelessWidget {
               constraints: BoxConstraints(minHeight: small ? 40 : 48, minWidth: 48),
               padding: EdgeInsets.symmetric(horizontal: small ? 14 : 20),
               child: Row(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
-                if (busy) Padding(padding: EdgeInsets.only(right: 10), child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2.5, color: primary ? Colors.white : C.ink)))
-                else if (icon != null && label.isNotEmpty) Padding(padding: const EdgeInsets.only(right: 8), child: Icon(icon, size: 18, color: primary ? Colors.white : C.ink))
-                else if (icon != null) Icon(icon, size: 18, color: primary ? Colors.white : C.ink),
-                Flexible(child: Text(label, style: TextStyle(fontWeight: FontWeight.w700, fontSize: small ? 14 : 15, color: primary ? Colors.white : C.ink))),
+                if (busy) Padding(padding: EdgeInsets.only(right: 10), child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2.5, color: fg)))
+                else if (icon != null && label.isNotEmpty) Padding(padding: const EdgeInsets.only(right: 8), child: Icon(icon, size: 18, color: fg))
+                else if (icon != null) Icon(icon, size: 18, color: fg),
+                Flexible(child: Text(label, style: TextStyle(fontWeight: FontWeight.w700, fontSize: small ? 14 : 15, color: fg))),
               ]),
             ),
           ),
@@ -181,19 +195,19 @@ class NbField extends StatelessWidget {
         autofocus: autofocus,
         onSubmitted: onSubmitted,
         onChanged: onChanged,
-        style: TextStyle(fontSize: size, color: C.ink),
-        cursorColor: C.blue,
+        style: TextStyle(fontSize: size, color: DarkScope.of(context) ? C.bg : C.ink),
+        cursorColor: DarkScope.of(context) ? C.accent : C.blue,
         decoration: InputDecoration(
           hintText: hint,
-          hintStyle: const TextStyle(color: C.mute),
+          hintStyle: TextStyle(color: DarkScope.of(context) ? const Color(0xFF9C9783) : C.mute),
           suffixIcon: suffix,
           filled: true,
-          fillColor: Colors.white,
+          fillColor: DarkScope.of(context) ? darkPanel : Colors.white,
           isDense: false,
           contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: _hard),
-          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: _hard),
-          focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: C.blue, width: 1.5)),
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: DarkScope.of(context) ? const BorderSide(color: darkLine) : _hard),
+          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: DarkScope.of(context) ? const BorderSide(color: darkLine) : _hard),
+          focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide(color: DarkScope.of(context) ? C.accent : C.blue, width: 1.5)),
         ),
       );
 }

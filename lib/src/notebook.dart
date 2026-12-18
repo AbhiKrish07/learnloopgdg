@@ -212,18 +212,23 @@ class _NotebookScreenState extends State<NotebookScreen> {
 
   String get _statusLine => checking ? 'Coach is checking this page…' : !s.underCap ? 'Daily AI limit reached' : status == 'Idle' ? '' : status;
 
+  static const navy = Color(0xFF1C2B4A);
+  static const navyMute = Color(0xFFB9C3D9);
+
   Widget _top(bool narrow) => Container(
         padding: const EdgeInsets.fromLTRB(4, 6, 12, 6),
-        color: C.bg,
-        child: Row(children: [
-          Padding(padding: const EdgeInsets.only(left: 6, right: 6), child: IconButton(style: IconButton.styleFrom(backgroundColor: C.track), tooltip: 'Library', onPressed: () => Navigator.pop(context), icon: const Icon(Icons.arrow_back_rounded))),
+        color: navy,
+        child: Theme(
+          data: Theme.of(context).copyWith(iconTheme: const IconThemeData(color: Colors.white), iconButtonTheme: IconButtonThemeData(style: IconButton.styleFrom(foregroundColor: Colors.white))),
+          child: Row(children: [
+          Padding(padding: const EdgeInsets.only(left: 6, right: 6), child: IconButton(style: IconButton.styleFrom(backgroundColor: const Color(0x22FFFFFF)), tooltip: 'Library', onPressed: () => Navigator.pop(context), icon: const Icon(Icons.arrow_back_rounded))),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(nb.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: serif(narrow ? 20 : 24)),
+            Text(nb.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: serif(narrow ? 20 : 24, color: Colors.white)),
             Row(children: [
-              Icon(s.saving ? Icons.sync_rounded : Icons.check_circle_outline_rounded, size: 13, color: C.mute),
+              Icon(s.saving ? Icons.sync_rounded : Icons.check_circle_outline_rounded, size: 13, color: navyMute),
               const SizedBox(width: 4),
-              Text(s.saving ? 'Saving…' : 'Saved', style: const TextStyle(fontSize: 12, color: C.mute)),
-              if (_statusLine.isNotEmpty) Flexible(child: Text('  ·  $_statusLine', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: !s.underCap ? C.bad : C.mute))),
+              Text(s.saving ? 'Saving…' : 'Saved', style: const TextStyle(fontSize: 12, color: navyMute)),
+              if (_statusLine.isNotEmpty) Flexible(child: Text('  ·  $_statusLine', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: !s.underCap ? const Color(0xFFFF9C8A) : navyMute))),
             ]),
           ])),
           if (!narrow) ...[
@@ -245,7 +250,7 @@ class _NotebookScreenState extends State<NotebookScreen> {
             icon: const Icon(Icons.more_vert_rounded),
           ),
           Seg<int>(options: const {0: 'Notebook', 1: 'Studio'}, value: tab, onChanged: (v) => setState(() => tab = v)),
-        ]),
+        ])),
       );
 
   Widget _writing(bool wide, NbPage p, bool narrow) {

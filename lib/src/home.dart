@@ -53,22 +53,24 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final wide = MediaQuery.sizeOf(context).width > 800;
-    return Scaffold(
-      backgroundColor: C.bg,
+    final dk = ix == 0;
+    final fg = dk ? C.bg : C.ink;
+    return DarkScope(dark: dk, child: Scaffold(
+      backgroundColor: dk ? C.ink : C.bg,
       bottomNavigationBar: wide ? null : Container(
-        decoration: const BoxDecoration(color: C.panel, border: Border(top: BorderSide(color: C.line, width: 1))),
-        child: SafeArea(child: Row(children: [for (var i = 0; i < nav.length; i++) Expanded(child: InkWell(onTap: () => setState(() => ix = i), child: Container(padding: const EdgeInsets.symmetric(vertical: 10), color: ix == i ? C.accent : null, child: Column(mainAxisSize: MainAxisSize.min, children: [Icon(nav[i].$2, color: C.ink), Text(nav[i].$1, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700))]))))])),
+        decoration: BoxDecoration(color: dk ? darkPanel : C.panel, border: Border(top: BorderSide(color: dk ? darkLine : C.line, width: 1))),
+        child: SafeArea(child: Row(children: [for (var i = 0; i < nav.length; i++) Expanded(child: InkWell(onTap: () => setState(() => ix = i), child: Container(padding: const EdgeInsets.symmetric(vertical: 10), color: ix == i ? C.accent : null, child: Column(mainAxisSize: MainAxisSize.min, children: [Icon(nav[i].$2, color: ix == i ? C.ink : fg), Text(nav[i].$1, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: ix == i ? C.ink : fg))]))))])),
       ),
       body: SafeArea(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (wide) Container(
           width: 220, padding: const EdgeInsets.all(16),
-          decoration: const BoxDecoration(color: C.panel, border: Border(right: BorderSide(color: C.line, width: 1))),
+          decoration: BoxDecoration(color: dk ? darkPanel : C.panel, border: Border(right: BorderSide(color: dk ? darkLine : C.line, width: 1))),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('LearnLoop', style: h1(26)),
+            Text('LearnLoop', style: h1(26).copyWith(color: fg)),
             const SizedBox(height: 22),
-            for (var i = 0; i < nav.length; i++) Padding(padding: const EdgeInsets.only(bottom: 8), child: NbRow(color: ix == i ? C.accent : C.panel, onTap: () => setState(() => ix = i), child: Row(children: [Icon(nav[i].$2, size: 20), const SizedBox(width: 10), Text(nav[i].$1, style: const TextStyle(fontWeight: FontWeight.w700))]))),
+            for (var i = 0; i < nav.length; i++) Padding(padding: const EdgeInsets.only(bottom: 8), child: NbRow(color: ix == i ? C.accent : (dk ? darkPanel : C.panel), border: dk ? darkLine : C.line, onTap: () => setState(() => ix = i), child: Row(children: [Icon(nav[i].$2, size: 20, color: ix == i ? C.ink : fg), const SizedBox(width: 10), Text(nav[i].$1, style: TextStyle(fontWeight: FontWeight.w700, color: ix == i ? C.ink : fg))]))),
             const Spacer(),
-            Text(widget.account.name, style: const TextStyle(fontWeight: FontWeight.w700)),
+            Text(widget.account.name, style: TextStyle(fontWeight: FontWeight.w700, color: fg)),
             Text(widget.account.email, style: const TextStyle(color: C.mute, fontSize: 12)),
             const SizedBox(height: 8),
             NbBtn('Sign out', small: true, primary: false, onTap: widget.onSignOut),
@@ -76,7 +78,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         Expanded(child: _body()),
       ])),
-    );
+    ));
   }
 }
 
@@ -217,11 +219,13 @@ class _LibraryState extends State<Library> {
   }
 
   @override
-  Widget build(BuildContext context) => Stack(children: [
+  Widget build(BuildContext context) => Theme(
+        data: Theme.of(context).copyWith(iconTheme: const IconThemeData(color: C.bg), iconButtonTheme: IconButtonThemeData(style: IconButton.styleFrom(foregroundColor: C.bg))),
+        child: DefaultTextStyle.merge(style: const TextStyle(color: C.bg), child: Stack(children: [
         Positioned.fill(child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(24, 24, 24, 120),
         child: Centered(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [Expanded(child: Text('My\nNotes', style: h1(54))), if (!localOnly) NbBtn('Open shared', icon: Icons.link_rounded, primary: false, small: true, onTap: () => _openShared(context))]),
+          Row(children: [Expanded(child: Text('My\nNotes', style: h1(54).copyWith(color: C.bg))), if (!localOnly) NbBtn('Open shared', icon: Icons.link_rounded, primary: false, small: true, onTap: () => _openShared(context))]),
           const SizedBox(height: 14),
           if (s.notebooks.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 16), child: NbField(controller: find, hint: 'Search all notebooks', onChanged: (_) => setState(() {}), suffix: find.text.isEmpty ? const Icon(Icons.search_rounded) : IconButton(icon: const Icon(Icons.close_rounded), onPressed: () { find.clear(); setState(() {}); }))),
           if (s.notebooks.isNotEmpty || s.folders.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 16), child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: [
@@ -230,7 +234,7 @@ class _LibraryState extends State<Library> {
             NbBtn('New folder', small: true, primary: false, icon: Icons.create_new_folder_outlined, onTap: _newFolder),
             Padding(padding: const EdgeInsets.only(left: 8), child: PopupMenuButton<String>(
               tooltip: 'Sort', onSelected: (v) => setState(() => sort = v),
-              child: Container(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9), decoration: BoxDecoration(color: C.panel, borderRadius: BorderRadius.circular(12), border: Border.all(color: C.line, width: 1)), child: Row(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.sort_rounded, size: 18), const SizedBox(width: 6), Text(switch (sort) { 'recent' => 'Recent', 'name' => 'A to Z', _ => 'Favourites' }, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13))])),
+              child: Container(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9), decoration: BoxDecoration(color: darkPanel, borderRadius: BorderRadius.circular(99), border: Border.all(color: darkLine, width: 1)), child: Row(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.sort_rounded, size: 18), const SizedBox(width: 6), Text(switch (sort) { 'recent' => 'Recent', 'name' => 'A to Z', _ => 'Favourites' }, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13))])),
               itemBuilder: (_) => const [PopupMenuItem(value: 'favourites', child: Text('Favourites first')), PopupMenuItem(value: 'recent', child: Text('Recently changed')), PopupMenuItem(value: 'name', child: Text('A to Z'))],
             )),
             if (folder != null) Padding(padding: const EdgeInsets.only(left: 8), child: IconButton(tooltip: 'Delete this folder', icon: const Icon(Icons.delete_outline_rounded), onPressed: () => _deleteFolder(folder!))),
@@ -258,23 +262,23 @@ class _LibraryState extends State<Library> {
                       ),
                     )),
                     Positioned(right: 4, top: 4, child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      IconButton(visualDensity: VisualDensity.compact, tooltip: 'Move to folder', icon: Icon(nb.folder.isEmpty ? Icons.folder_outlined : Icons.folder_rounded, size: 20), onPressed: () => _move(nb)),
-                      IconButton(visualDensity: VisualDensity.compact, tooltip: nb.favorite ? 'Remove from favourites' : 'Add to favourites', icon: Icon(nb.favorite ? Icons.star_rounded : Icons.star_border_rounded, size: 21), onPressed: () { nb.favorite = !nb.favorite; s.changed(); }),
-                      IconButton(visualDensity: VisualDensity.compact, tooltip: 'Delete', icon: const Icon(Icons.delete_outline_rounded, size: 20), onPressed: () async {
+                      IconButton(color: C.ink, visualDensity: VisualDensity.compact, tooltip: 'Move to folder', icon: Icon(nb.folder.isEmpty ? Icons.folder_outlined : Icons.folder_rounded, size: 20), onPressed: () => _move(nb)),
+                      IconButton(color: C.ink, visualDensity: VisualDensity.compact, tooltip: nb.favorite ? 'Remove from favourites' : 'Add to favourites', icon: Icon(nb.favorite ? Icons.star_rounded : Icons.star_border_rounded, size: 21), onPressed: () { nb.favorite = !nb.favorite; s.changed(); }),
+                      IconButton(color: C.ink, visualDensity: VisualDensity.compact, tooltip: 'Delete', icon: const Icon(Icons.delete_outline_rounded, size: 20), onPressed: () async {
                         final y = await showDialog<bool>(context: context, builder: (c) => AlertDialog(title: Text('Delete "${nb.title}"?'), content: const Text('This cannot be undone.'), actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')), TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('Delete'))]));
                         if (y == true) s.remove(nb);
                       }),
                     ])),
                   ])),
                   const SizedBox(height: 10),
-                  Text(nb.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
-                  Text('${nb.pages.length} page${nb.pages.length == 1 ? '' : 's'}', style: const TextStyle(fontSize: 12, color: C.mute)),
+                  Text(nb.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15, color: C.bg)),
+                  Text('${nb.pages.length} page${nb.pages.length == 1 ? '' : 's'}', style: const TextStyle(fontSize: 12, color: Color(0xFFB8B39C))),
                 ])),
             ]),
         ])),
       )),
-        Positioned(right: 24, bottom: 24, child: Semantics(button: true, label: 'New notebook', child: GestureDetector(onTap: () => _new(context), child: Container(width: 68, height: 68, decoration: const BoxDecoration(color: C.ink, shape: BoxShape.circle, boxShadow: softShadow), child: const Icon(Icons.add_rounded, color: Colors.white, size: 34))))),
-      ]);
+        Positioned(right: 24, bottom: 24, child: Semantics(button: true, label: 'New notebook', child: GestureDetector(onTap: () => _new(context), child: Container(width: 68, height: 68, decoration: const BoxDecoration(color: C.accent, shape: BoxShape.circle, boxShadow: softShadow), child: const Icon(Icons.add_rounded, color: C.ink, size: 34))))),
+      ])));
 }
 
 class Growth extends StatelessWidget {
