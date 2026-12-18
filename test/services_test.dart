@@ -7,6 +7,14 @@ import 'package:learnloop/src/services.dart';
 
 Ai fake(Map reply) => Ai(AiConfig(key: "k"), client: MockClient((_) async => http.Response(jsonEncode({'choices': [{'message': {'content': jsonEncode(reply)}}]}), 200)));
 
+/// Answers the spotter with [flags], and the second-opinion check with [mistake]. Counts the calls it gets.
+Ai spotFake(Map flags, {required bool mistake, List<int>? calls}) => Ai(AiConfig(key: "k"), client: MockClient((r) async {
+      final confirm = r.body.contains('Decide whether that is really true');
+      calls?.add(confirm ? 2 : 1);
+      final reply = confirm ? {'work': 'checked', 'mistake': mistake} : flags;
+      return http.Response(jsonEncode({'choices': [{'message': {'content': jsonEncode(reply)}}]}), 200);
+    }));
+
 Notebook nb() => Notebook(id: 'n', title: 'Memory', sources: [
       Paper(id: 'a', title: 'Retrieval practice', abstract: 'Testing improves retention more than rereading.', year: 2008),
       Paper(id: 'b', title: 'Spacing', abstract: 'Spaced study beats massed study.', year: 2006),
@@ -48,11 +56,30 @@ void main() {
     expect(m.refs.length, 1);
   });
 
-  test('spotter returns flags without fixing', () async {
+  final slip = {'flags': [{'line': 2, 'quote': '2x = 5', 'message': 'Check this step.', 'pattern': 'Arithmetic slip', 'concept': 'Algebra', 'confidence': 0.9}, {'line': 1, 'quote': 'x = 2', 'message': 'Maybe odd.', 'confidence': 0.4}]};
+
+  test('spotter returns confirmed flags without fixing', () async {
     final page = NbPage(id: 'p', text: 'x = 2\n2x = 5');
-    final f = await Coach(fake({'flags': [{'line': 2, 'quote': '2x = 5', 'message': 'Check this step.', 'pattern': 'Arithmetic slip', 'concept': 'Algebra', 'confidence': 0.9}, {'line': 1, 'quote': 'x = 2', 'message': 'Maybe odd.', 'confidence': 0.4}]})).spot(page, nb());
+    final calls = <int>[];
+    final f = await Coach(spotFake(slip, mistake: true, calls: calls)).spot(page, nb());
     expect(f.length, 1);
     expect(f.first.pattern, 'Arithmetic slip');
+    expect(calls, [1, 2], reason: 'one call to find the slip, one to double-check it; the low-confidence flag is never double-checked');
+  });
+
+  test('a flag the second opinion does not confirm is dropped, so correct work is not accused', () async {
+    final page = NbPage(id: 'p', text: 'x = 2\n2x = 5');
+    expect(await Coach(spotFake(slip, mistake: false)).spot(page, nb()), isEmpty);
+  });
+
+  test('a failed second opinion drops the flag rather than guessing', () async {
+    final page = NbPage(id: 'p', text: 'x = 2\n2x = 5');
+    var n = 0;
+    final ai = Ai(AiConfig(key: "k"), client: MockClient((r) async {
+      if (n++ == 0) return http.Response(jsonEncode({'choices': [{'message': {'content': jsonEncode(slip)}}]}), 200);
+      return http.Response('', 500);
+    }));
+    expect(await Coach(ai).spot(page, nb()), isEmpty);
   });
 
   test('simulation with unplottable formula is rejected', () async {

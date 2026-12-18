@@ -7,6 +7,20 @@ import 'package:learnloop/src/models.dart';
 import 'package:learnloop/src/services.dart';
 import 'eval_pages.dart';
 
+/// Free-tier keys allow only a few requests a minute: pace the calls and retry when the service is busy.
+Future<List<Flag>?> spotPaced(Coach coach, Notebook nb) async {
+  for (var attempt = 0;; attempt++) {
+    await Future.delayed(const Duration(seconds: 7));
+    try {
+      return await coach.spot(nb.pages.first, nb);
+    } on AiException catch (e) {
+      if (e.message.contains('valid JSON')) return null;
+      if (attempt >= 4 || !e.message.contains('busy')) rethrow;
+      await Future.delayed(const Duration(seconds: 30));
+    }
+  }
+}
+
 void main() {
   test('evaluation set is balanced and well formed', () {
     expect(evalPages.where((p) => !p.wrong).length, 15);
@@ -19,11 +33,12 @@ void main() {
   final key = Platform.environment['GEMINI_API_KEY'] ?? '';
   test('spotter false alarms and catches', () async {
     final coach = Coach(Ai(AiConfig(key: key), light: true));
-    var falseFlags = 0, caught = 0, i = 0;
+    var falseFlags = 0, caught = 0, errors = 0, i = 0;
     final report = StringBuffer();
     for (final p in evalPages) {
       final nb = Notebook(id: 'n${i++}', title: p.concept, concept: p.concept, pages: [NbPage(id: 'p', text: p.text)]);
-      final flags = await coach.spot(nb.pages.first, nb);
+      final flags = await spotPaced(coach, nb);
+      if (flags == null) { errors++; continue; }
       if (!p.wrong && flags.isNotEmpty) {
         falseFlags++;
         report.writeln('FALSE ALARM  [${p.concept}] ${p.text.replaceAll('\n', ' | ')}\n    -> ${flags.map((f) => f.message).join(' / ')}');
@@ -35,7 +50,7 @@ void main() {
       }
     }
     // ignore: avoid_print
-    print('\n=== Spotter evaluation ===\nfalse alarms on correct pages: $falseFlags / 15 (target <= 1)\nslips caught: $caught / 15 (target >= 10)\n$report');
+    print('\n=== Spotter evaluation ===\nunusable replies: $errors\nfalse alarms on correct pages: $falseFlags / 15 (target <= 1)\nslips caught: $caught / 15 (target >= 10)\n$report');
     expect(falseFlags, lessThanOrEqualTo(1));
     expect(caught, greaterThanOrEqualTo(10));
   }, skip: key.isEmpty ? 'set GEMINI_API_KEY to run the evaluation' : null, timeout: const Timeout(Duration(minutes: 15)));

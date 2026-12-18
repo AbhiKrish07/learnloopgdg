@@ -559,7 +559,31 @@ class Coach {
       }
       out.add(Flag(id: newId('fl'), message: msg, pattern: (f['pattern'] as String? ?? '').trim(), concept: (f['concept'] as String? ?? '').trim(), quote: quote, y: y, h: h));
     }
-    return out;
+    // A second opinion before anyone is told they made a mistake: the stronger model recomputes the step itself.
+    // The quick model is sometimes confidently wrong about arithmetic on correct work, and a false accusation costs more trust than a miss.
+    final kept = <Flag>[];
+    for (final f in out) {
+      if (await _confirms(f, numbered, page.text, imagePng)) kept.add(f);
+    }
+    return kept;
+  }
+
+  /// Asks the stronger model whether a flagged line is really wrong. Anything short of a firm yes drops the flag.
+  Future<bool> _confirms(Flag f, String numbered, String pageText, String? imagePng) async {
+    final inText = f.quote.isNotEmpty && pageText.contains(f.quote);
+    try {
+      final d = await ai.json(
+        'A reviewer says one line of a student\'s notebook page contains a mistake. Decide whether that is really true. '
+        'Work the problem yourself from the page first: recompute every number and re-derive every step before you answer. '
+        'Say "mistake": true only if you are certain the line is wrong. If the line is correct, if the work is unfinished, or if you are not sure, say false. '
+        'Schema: {"work":"your short check","mistake":false}',
+        '<notes>\n${numbered.isEmpty ? '(no typed text)' : numbered}\n</notes>\nLine in question: "${f.quote}"\nReviewer\'s claim: ${f.message}${!inText && imagePng != null ? '\nThe image is the handwritten ink on the same page.' : ''}',
+        imagePng: inText ? null : imagePng,
+      );
+      return d['mistake'] == true;
+    } on AiException {
+      return false;
+    }
   }
 
   /// Hint ladder: 1 hint, 2 question, 3 similar example, 4 the answer.

@@ -139,11 +139,25 @@ class _StudioViewState extends State<StudioView> {
   @override
   Widget build(BuildContext context) {
     if (open != null) {
-      return ListView(padding: const EdgeInsets.all(20), children: [
-        Align(alignment: Alignment.centerLeft, child: NbBtn('Back to studio', primary: false, small: true, icon: Icons.arrow_back_rounded, onTap: () => setState(() => open = null))),
-        const SizedBox(height: 16),
-        Centered(max: 820, child: artifactBody(open!, onScore: (r, t) => s.log(r >= t * .7 ? 'retest_pass' : 'retest_fail', nb.concept, 'Quiz $r/$t'), onMakeAudio: () => _makeAudio(open!))),
-      ]);
+      // The back button is pinned above the scrolling content, so a long quiz or the swipeable feed can never push it out of reach.
+      // The system back gesture closes the open item first, before it leaves the notebook.
+      return PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (didPop, _) {
+          if (didPop) return;
+          setState(() => open = null);
+        },
+        child: Column(children: [
+          Padding(padding: const EdgeInsets.fromLTRB(20, 14, 20, 0), child: Row(children: [
+            NbBtn('Back to studio', primary: false, small: true, icon: Icons.arrow_back_rounded, onTap: () => setState(() => open = null)),
+            const Spacer(),
+            IconButton(tooltip: 'Close', onPressed: () => setState(() => open = null), icon: const Icon(Icons.close_rounded)),
+          ])),
+          Expanded(child: ListView(padding: const EdgeInsets.all(20), children: [
+            Centered(max: 820, child: artifactBody(open!, onScore: (r, t) => s.log(r >= t * .7 ? 'retest_pass' : 'retest_fail', nb.concept, 'Quiz $r/$t'), onMakeAudio: () => _makeAudio(open!))),
+          ])),
+        ]),
+      );
     }
     final wide = MediaQuery.sizeOf(context).width > 900;
     final left = _sources();
