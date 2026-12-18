@@ -68,3 +68,6 @@ Not built yet (compared with GoodNotes): annotating imported PDFs, text boxes yo
 
 ## Study feed
 Studio, Study feed turns your sources and notes into a scrollable feed of about 12 cards: key ideas, flashcards (tap to flip) and quick multiple-choice questions. Swipe up for the next card, or use the arrows. Answering the questions counts toward your learner record, the same as a quiz. It needs a source or typed notes and one AI call to make.
+
+## Audio overviews
+Studio, Audio overview writes a short two-host conversation (Alex and Sam) about your sources, grounded only in them, then Gemini's speech model turns it into audio. The words always appear; the sound is stored on this device only (not synced or shared), so another device shows the conversation and a "Make the audio" button. It needs a source or typed notes and uses a few AI calls (one for the script, one per few turns for the sound). The speech model is `gemini-2.5-flash-preview-tts` and can be changed with `--dart-define=GEMINI_TTS_MODEL=...`. Signed-in users go through the Supabase `ai` function, which needs redeploying once so it knows the new `tts` action. Not yet tried against the real speech service.

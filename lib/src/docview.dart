@@ -1,4 +1,7 @@
+import 'dart:async';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'audio.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'models.dart';
@@ -231,8 +234,9 @@ class MindView extends StatelessWidget {
       ]);
 }
 
-Widget artifactBody(Artifact a, {void Function(int, int)? onScore}) {
+Widget artifactBody(Artifact a, {void Function(int, int)? onScore, Future<void> Function()? onMakeAudio, WavPlayer? player}) {
   switch (a.kind) {
+    case 'audio': return AudioView(a, onMake: onMakeAudio, player: player);
     case 'feed': return FeedView(a.data['cards'] as List, onScore: onScore);
     case 'flashcards': return FlashView(a.data['cards'] as List);
     case 'quiz': return QuizView(a.data['questions'] as List, onScore: onScore);
@@ -349,5 +353,91 @@ class _FeedViewState extends State<FeedView> {
         body,
       ])))),
     );
+  }
+}
+
+
+/// An audio overview: a two-host conversation about the sources. The words are always shown; the sound lives on this device.
+class AudioView extends StatefulWidget {
+  const AudioView(this.a, {super.key, this.onMake, this.player});
+  final Artifact a;
+  final Future<void> Function()? onMake;
+  final WavPlayer? player;
+  @override
+  State<AudioView> createState() => _AudioViewState();
+}
+
+class _AudioViewState extends State<AudioView> {
+  late final WavPlayer player = widget.player ?? VoicePlayer();
+  StreamSubscription<void>? _sub;
+  bool playing = false, making = false;
+  String error = '';
+
+  List get turns => widget.a.data['turns'] as List;
+  Uint8List? get sound => AudioStore.get(widget.a.id);
+
+  @override
+  void initState() {
+    super.initState();
+    _sub = player.done.listen((_) { if (mounted) setState(() => playing = false); });
+  }
+
+  @override
+  void dispose() { _sub?.cancel(); player.stop(); player.dispose(); super.dispose(); }
+
+  Future<void> _toggle() async {
+    if (playing) { await player.stop(); setState(() => playing = false); return; }
+    final w = sound;
+    if (w == null) return;
+    setState(() => playing = true);
+    await player.play(w);
+  }
+
+  Future<void> _make() async {
+    final f = widget.onMake;
+    if (f == null || making) return;
+    setState(() { making = true; error = ''; });
+    try {
+      await f();
+    } catch (e) {
+      error = '$e'.replaceFirst('AiException: ', '');
+    }
+    if (mounted) setState(() => making = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final w = sound;
+    final secs = w == null ? 0 : wavSeconds(w, rate: speechRate);
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      NbCard(color: C.covers[1], child: Row(children: [
+        GestureDetector(
+          onTap: w == null ? null : _toggle,
+          child: Semantics(button: true, label: playing ? 'Stop' : 'Play', child: Container(width: 64, height: 64, decoration: BoxDecoration(color: w == null ? C.track : C.ink, shape: BoxShape.circle), child: Icon(playing ? Icons.stop_rounded : Icons.play_arrow_rounded, color: w == null ? C.mute : Colors.white, size: 34))),
+        ),
+        const SizedBox(width: 16),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Lb('Audio overview', color: C.ink),
+          const SizedBox(height: 4),
+          Text(widget.a.title, style: serif(24, h: 1.15)),
+          const SizedBox(height: 4),
+          Text(w == null ? 'No sound on this device yet. The conversation is below.' : '${secs ~/ 60}:${(secs % 60).toString().padLeft(2, '0')} · Alex and Sam', style: const TextStyle(fontSize: 13)),
+        ])),
+      ])),
+      if (w == null && widget.onMake != null) Padding(padding: const EdgeInsets.only(top: 12), child: NbBtn(making ? 'Making the audio…' : 'Make the audio', icon: Icons.graphic_eq_rounded, busy: making, onTap: making ? null : _make)),
+      if (error.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: Text(error, style: const TextStyle(color: C.bad, height: 1.4))),
+      const SizedBox(height: 18),
+      Text('Conversation', style: serif(24)),
+      const SizedBox(height: 8),
+      for (final t in turns) Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: NbCard(shadow: false, color: (t as Map)['who'] == 'Alex' ? C.panel : C.slip, padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Lb('${t['who']}'),
+          const SizedBox(height: 4),
+          Text('${t['text']}', style: const TextStyle(height: 1.45)),
+        ])),
+      ),
+      const Text('The sound is made on this device only and is not shared or synced. Generated from your sources; it can be wrong, so check the sources.', style: TextStyle(color: C.mute, fontSize: 12, height: 1.4)),
+    ]);
   }
 }

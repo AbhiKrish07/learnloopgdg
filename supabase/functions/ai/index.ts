@@ -10,6 +10,8 @@ const MODELS: Record<string, string> = {
 const MAX_BODY = 1_500_000; // characters, enough for a page image and a dozen passages
 const MAX_PDF_BODY = 20_000_000; // base64 characters, about 14 MB of PDF
 const EMBED_MODEL = Deno.env.get("GEMINI_EMBED_MODEL") ?? "gemini-embedding-001";
+const TTS_MODEL = Deno.env.get("GEMINI_TTS_MODEL") ?? "gemini-2.5-flash-preview-tts";
+const VOICES = ["Kore", "Puck"]; // fixed on the server: the client only names the two hosts
 const GEMINI = "https://generativelanguage.googleapis.com/v1beta";
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -68,6 +70,26 @@ Deno.serve(async (req) => {
           { text: String(b.prompt ?? "").slice(0, 2000) },
         ] }],
         generationConfig: { responseMimeType: "application/json", temperature: 0 },
+      }),
+    }));
+  }
+
+  if (b.action === "tts") {
+    const hosts = Array.isArray(b.hosts) ? b.hosts.slice(0, 2).map(String) : [];
+    if (hosts.length !== 2 || !hosts.every((h) => /^[A-Za-z]{1,12}$/.test(h))) return reply(400, { error: "Invalid hosts." });
+    const text = String(b.text ?? "").slice(0, 6000);
+    if (text.length < 5) return reply(400, { error: "Nothing to read." });
+    const blocked = await spend();
+    if (blocked) return blocked;
+    return pass(await fetch(`${GEMINI}/models/${TTS_MODEL}:generateContent`, {
+      method: "POST",
+      headers: { "x-goog-api-key": key, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text }] }],
+        generationConfig: {
+          responseModalities: ["AUDIO"],
+          speechConfig: { multiSpeakerVoiceConfig: { speakerVoiceConfigs: hosts.map((h, i) => ({ speaker: h, voiceConfig: { prebuiltVoiceConfig: { voiceName: VOICES[i] } } })) } },
+        },
       }),
     }));
   }

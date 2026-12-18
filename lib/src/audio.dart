@@ -22,7 +22,10 @@ Uint8List wavFromPcm(Uint8List pcm, {int rate = audioRate}) {
   return out.toBytes();
 }
 
-int wavSeconds(Uint8List wav) => wav.length <= 44 ? 0 : ((wav.length - 44) / (audioRate * 2)).round();
+int wavSeconds(Uint8List wav, {int rate = audioRate}) => wav.length <= 44 ? 0 : ((wav.length - 44) / (rate * 2)).round();
+
+/// Sample rate of Gemini speech output.
+const speechRate = 24000;
 
 /// Where recordings are kept: a box on this device only. They are never uploaded or synced, which keeps notebooks small and private.
 class AudioStore {
@@ -62,10 +65,22 @@ class VoiceRecorder {
   Future<void> dispose() async { await _sub?.cancel(); _sub = null; await _rec.dispose(); }
 }
 
-class VoicePlayer {
+/// Anything that can play a WAV. Tests swap in a fake.
+abstract class WavPlayer {
+  Stream<void> get done;
+  Future<void> play(Uint8List wav);
+  Future<void> stop();
+  Future<void> dispose();
+}
+
+class VoicePlayer implements WavPlayer {
   final _p = AudioPlayer();
+  @override
   Stream<void> get done => _p.onPlayerComplete;
+  @override
   Future<void> play(Uint8List wav) => _p.play(BytesSource(wav, mimeType: 'audio/wav'));
+  @override
   Future<void> stop() => _p.stop();
+  @override
   Future<void> dispose() => _p.dispose();
 }

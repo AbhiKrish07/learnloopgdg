@@ -222,6 +222,8 @@ class AiConfig {
   String get url => 'https://generativelanguage.googleapis.com/v1beta/openai';
   String get modelName => const String.fromEnvironment('GEMINI_MODEL', defaultValue: 'gemini-2.5-flash');
   String get visionName => modelName;
+  /// Speech model for audio overviews (two voices in one request).
+  String get ttsName => const String.fromEnvironment('GEMINI_TTS_MODEL', defaultValue: 'gemini-2.5-flash-preview-tts');
   /// A cheaper, faster model for the frequent jobs (page checks, hints, cards, formatting).
   String get lightName => const String.fromEnvironment('GEMINI_LIGHT_MODEL', defaultValue: 'gemini-flash-lite-latest');
   /// Ready with a personal key, or when the server proxy is available and someone is signed in.

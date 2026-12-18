@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'theme.dart';
 
 const privacyPoints = [
-  ('What is sent to Google', 'When you use an AI feature, LearnLoop sends the text of the page you are on, the passages of your sources and PDFs that match your question, a one-line summary of slips you made before on that topic (so the Coach can spot repeats), and, for handwriting checks, an image of your page, to Google\'s Gemini service. Nothing is sent until you allow it, and only when you use a feature or the page checker is on.'),
+  ('What is sent to Google', 'When you use an AI feature, LearnLoop sends the text of the page you are on, the passages of your sources and PDFs that match your question, a one-line summary of slips you made before on that topic (so the Coach can spot repeats), the script of an audio overview you ask for (Google turns it into speech), and, for handwriting checks, an image of your page, to Google\'s Gemini service. Nothing is sent until you allow it, and only when you use a feature or the page checker is on.'),
   ('What Google does with it', 'Google processes it under its own terms for the Gemini API. Do not send confidential, unpublished or personal information you are not allowed to share. Check Google\'s current terms on data use for your key type.'),
   ('What stays on your device', 'Your account, notebooks, ink, PDFs, progress and settings are stored on this device only. Your Gemini key is saved here and sent only to Google. Clearing browser data or deleting the app removes them, and there is no backup.'),
   ('What we collect', 'LearnLoop has no server and collects no analytics. Crash records stay on your device until you choose to copy a report and send it.'),
@@ -61,7 +61,7 @@ class _WelcomeState extends State<Welcome> {
         ] else ...[
           Text('Before you start', style: serif(34)),
           const SizedBox(height: 12),
-          const Text('AI features send your page text, matching passages from your sources, a one-line summary of slips you made before on that topic and, for handwriting checks, an image of the page to Google Gemini. Everything else stays on this device.', style: TextStyle(fontSize: 16, height: 1.55)),
+          const Text('AI features send your page text, matching passages from your sources, a one-line summary of slips you made before on that topic, the script of an audio overview you ask for and, for handwriting checks, an image of the page to Google Gemini. Everything else stays on this device.', style: TextStyle(fontSize: 16, height: 1.55)),
           const SizedBox(height: 14),
           CheckboxListTile(contentPadding: EdgeInsets.zero, controlAffinity: ListTileControlAffinity.leading, value: ai, activeColor: C.ink, onChanged: (v) => setState(() => ai = v ?? false), title: const Text('Let AI read my work. I can change this in Settings.')),
           CheckboxListTile(contentPadding: EdgeInsets.zero, controlAffinity: ListTileControlAffinity.leading, value: agree, activeColor: C.ink, onChanged: (v) => setState(() => agree = v ?? false), title: const Text('I have read the privacy and terms. AI can be wrong.')),

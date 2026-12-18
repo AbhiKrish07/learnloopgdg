@@ -1,3 +1,4 @@
+import 'audio.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'docview.dart';
@@ -16,6 +17,7 @@ const _gens = [
   ('flashcards', 'Flashcards', Icons.style_outlined),
   ('quiz', 'Quiz', Icons.quiz_outlined),
   ('feed', 'Study feed', Icons.swipe_vertical_rounded),
+  ('audio', 'Audio overview', Icons.headphones_rounded),
   ('mindmap', 'Mind map', Icons.account_tree_outlined),
   ('sim', 'Simulation', Icons.show_chart_rounded),
 ];
@@ -96,13 +98,29 @@ class _StudioViewState extends State<StudioView> {
         case 'flashcards': return c.flashcards(nb);
         case 'quiz': return c.quizArtifact(nb);
         case 'feed': return c.feed(nb);
+        case 'audio': return c.audioScript(nb, only: sel);
         case 'mindmap': return c.mindmap(nb);
         case 'sim': return c.simArtifact(nb, nb.concept.isNotEmpty ? nb.concept : nb.title);
         default: return c.document(kind, nb, only: sel);
       }
     });
-    if (a != null) { nb.artifacts.insert(0, a); s.changed(); open = a; }
+    if (a != null) {
+      nb.artifacts.insert(0, a);
+      s.changed();
+      open = a;
+      if (a.kind == 'audio') {
+        try { await _makeAudio(a); } catch (e) { if (mounted) toast(context, 'The script is ready, but the audio could not be made: ${'$e'.replaceFirst('AiException: ', '')}', error: true); }
+      }
+    }
     if (mounted) setState(() => making = null);
+  }
+
+  /// Turns an audio overview's script into sound and keeps it on this device.
+  Future<void> _makeAudio(Artifact a) async {
+    final turns = [for (final t in (a.data['turns'] as List)) {'who': '${(t as Map)['who']}', 'text': '${t['text']}'}];
+    final wav = await Ai(s.cfg).speak(turns, [for (final h in (a.data['hosts'] as List)) '$h']);
+    await AudioStore.put(a.id, wav);
+    if (mounted) setState(() {});
   }
 
   Future<void> _ask() async {
@@ -124,7 +142,7 @@ class _StudioViewState extends State<StudioView> {
       return ListView(padding: const EdgeInsets.all(20), children: [
         Align(alignment: Alignment.centerLeft, child: NbBtn('Back to studio', primary: false, small: true, icon: Icons.arrow_back_rounded, onTap: () => setState(() => open = null))),
         const SizedBox(height: 16),
-        Centered(max: 820, child: artifactBody(open!, onScore: (r, t) => s.log(r >= t * .7 ? 'retest_pass' : 'retest_fail', nb.concept, 'Quiz $r/$t'))),
+        Centered(max: 820, child: artifactBody(open!, onScore: (r, t) => s.log(r >= t * .7 ? 'retest_pass' : 'retest_fail', nb.concept, 'Quiz $r/$t'), onMakeAudio: () => _makeAudio(open!))),
       ]);
     }
     final wide = MediaQuery.sizeOf(context).width > 900;
@@ -213,7 +231,7 @@ class _StudioViewState extends State<StudioView> {
           const SizedBox(height: 24),
           Text('Saved', style: serif(26)),
           const SizedBox(height: 10),
-          for (final a in nb.artifacts) Padding(padding: const EdgeInsets.only(bottom: 10), child: NbRow(onTap: () => setState(() => open = a), child: Row(children: [Expanded(child: Text(a.title, style: const TextStyle(fontWeight: FontWeight.w700))), Text(a.kind, style: const TextStyle(color: C.mute)), IconButton(tooltip: 'Delete', onPressed: () { nb.artifacts.remove(a); s.changed(); setState(() {}); }, icon: const Icon(Icons.delete_outline_rounded, size: 20))]))),
+          for (final a in nb.artifacts) Padding(padding: const EdgeInsets.only(bottom: 10), child: NbRow(onTap: () => setState(() => open = a), child: Row(children: [Expanded(child: Text(a.title, style: const TextStyle(fontWeight: FontWeight.w700))), Text(a.kind, style: const TextStyle(color: C.mute)), IconButton(tooltip: 'Delete', onPressed: () { nb.artifacts.remove(a); AudioStore.remove(a.id); s.changed(); setState(() {}); }, icon: const Icon(Icons.delete_outline_rounded, size: 20))]))),
         ],
       ]);
 }

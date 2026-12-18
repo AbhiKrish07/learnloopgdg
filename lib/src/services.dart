@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+import 'audio.dart';
 import 'dart:convert';
 import 'dart:math' as m;
 import 'package:http/http.dart' as http;
@@ -119,6 +121,52 @@ class Ai {
       for (final d in data) { out.add(_quantize([for (final x in (d['embedding'] as List)) (x as num).toDouble()])); }
     }
     return out;
+  }
+
+  /// Turns a two-host script into speech with Gemini: one request per few turns, joined into one WAV. Throws if the speech model is unavailable.
+  Future<Uint8List> speak(List<Map<String, String>> turns, List<String> hosts) async {
+    if (turns.isEmpty || hosts.length != 2) throw AiException('There is no script to read.');
+    const voices = ['Kore', 'Puck'];
+    final chunks = <List<Map<String, String>>>[];
+    var cur = <Map<String, String>>[], chars = 0;
+    for (final t in turns) {
+      if (cur.isNotEmpty && (cur.length >= 6 || chars + t['text']!.length > 1800)) { chunks.add(cur); cur = []; chars = 0; }
+      cur.add(t);
+      chars += t['text']!.length;
+    }
+    if (cur.isNotEmpty) chunks.add(cur);
+    final pcm = BytesBuilder();
+    for (final c in chunks) {
+      _gate();
+      final text = 'Read this as a relaxed, friendly conversation between two podcast hosts.\n${[for (final t in c) '${t['who']}: ${t['text']}'].join('\n')}';
+      final uri = _proxied ? Uri.parse(proxyUrl!) : Uri.parse('https://generativelanguage.googleapis.com/v1beta/models/${cfg.ttsName}:generateContent');
+      final body = jsonEncode(_proxied
+          ? {'action': 'tts', 'text': text, 'hosts': hosts}
+          : {
+              'contents': [{'parts': [{'text': text}]}],
+              'generationConfig': {
+                'responseModalities': ['AUDIO'],
+                'speechConfig': {'multiSpeakerVoiceConfig': {'speakerVoiceConfigs': [
+                  for (var i = 0; i < 2; i++) {'speaker': hosts[i], 'voiceConfig': {'prebuiltVoiceConfig': {'voiceName': voices[i]}}},
+                ]}},
+              },
+            });
+      http.Response? r;
+      for (var attempt = 0; attempt < 3; attempt++) {
+        r = await _http.post(uri, headers: await _headers(google: true), body: body).timeout(const Duration(minutes: 3));
+        if (r.statusCode != 429 && r.statusCode < 500) break;
+        await Future.delayed(Duration(seconds: 4 * (attempt + 1)));
+      }
+      if (r!.statusCode != 200) throw AiException(r.statusCode == 429 ? 'The speech service is busy. Try again in a minute.' : 'The speech service could not make the audio (${r.statusCode}).');
+      try {
+        final part = jsonDecode(utf8.decode(r.bodyBytes))['candidates'][0]['content']['parts'][0];
+        final inline = (part['inlineData'] ?? part['inline_data']) as Map;
+        pcm.add(base64Decode(inline['data'] as String));
+      } catch (_) {
+        throw AiException('The speech service sent back no audio. Try again.');
+      }
+    }
+    return wavFromPcm(pcm.takeBytes(), rate: speechRate);
   }
 
   /// Reads a scanned PDF with Gemini and returns [{page, text}]. Used only when a PDF has no text layer.
@@ -782,6 +830,22 @@ class Coach {
     return Artifact(id: newId('ar'), kind: 'feed', title: 'Study feed', data: {'cards': feedCards(d['cards'])});
   }
 
+  /// A two-host spoken conversation about the sources, like a short podcast. This writes the script; Ai.speak turns it into sound.
+  Future<Artifact> audioScript(Notebook nb, {Set<String>? only}) async {
+    final ev = evidenceFor(nb, only: only, k: 14);
+    if (ev.isEmpty) throw AiException('Add a source or write some typed notes first.');
+    final d = await ai.json(
+      'Write a podcast-style audio overview of the material as a lively conversation between two hosts, Alex and Sam. Alex asks the questions a curious student would ask; Sam explains clearly. '
+      'Use 12 to 16 turns, about 600 to 900 words in total. Use only the sources: if they do not cover something, do not say it. Name a source naturally when you use it. '
+      'Write for the ear: short sentences, plain words, no lists, no markdown, no symbols, and say maths in words such as "x squared". Open with what the topic is and end with the one idea to remember. '
+      'Schema: {"title":"","turns":[{"who":"Alex","text":""},{"who":"Sam","text":""}]}',
+      '<sources>\n${evidenceBlock(ev)}\n</sources>',
+    );
+    final turns = audioTurns(d['turns']);
+    final title = (d['title'] as String? ?? '').trim();
+    return Artifact(id: newId('ar'), kind: 'audio', title: title.isEmpty ? 'Audio overview' : title, data: {'hosts': const ['Alex', 'Sam'], 'turns': turns});
+  }
+
   Future<Artifact> mindmap(Notebook nb) async {
     final ev = evidenceFor(nb);
     if (ev.isEmpty) throw AiException('Add a source or write some typed notes first.');
@@ -838,5 +902,20 @@ List<Map<String, dynamic>> feedCards(Object? raw) {
     }
   }
   if (out.isEmpty) throw AiException('No cards came back. Try again.');
+  return out;
+}
+
+
+/// Keeps well-formed turns from the model, with the speaker forced to one of the two hosts.
+List<Map<String, String>> audioTurns(Object? raw) {
+  final out = <Map<String, String>>[];
+  for (final t in (raw as List? ?? [])) {
+    if (t is! Map) continue;
+    final text = (t['text'] as String? ?? '').replaceAll(RegExp(r'\s+'), ' ').trim();
+    if (text.isEmpty) continue;
+    final who = '${t['who']}'.toLowerCase().startsWith('s') ? 'Sam' : 'Alex';
+    out.add({'who': who, 'text': text});
+  }
+  if (out.length < 4) throw AiException('The script came back too short. Try again.');
   return out;
 }
