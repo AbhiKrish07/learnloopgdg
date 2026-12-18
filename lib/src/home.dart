@@ -1,3 +1,4 @@
+import 'text_import.dart';
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
 import 'dart:convert';
@@ -415,7 +416,7 @@ class _FilesViewState extends State<FilesView> {
     return [
       for (final n in widget.s.notebooks)
         for (final p in n.sources)
-          if ((kind == 'all' || (kind == 'pdf' ? p.kind == 'pdf' : kind == 'note' ? p.kind == 'note' : p.kind != 'pdf' && p.kind != 'note')) &&
+          if ((kind == 'all' || (kind == 'pdf' ? p.kind == 'pdf' : kind == 'note' ? (p.kind == 'note' || p.kind == 'doc') : p.kind != 'pdf' && p.kind != 'note' && p.kind != 'doc')) &&
               (q.isEmpty || '${p.title} ${p.authorLine} ${n.title} ${n.folder}'.toLowerCase().contains(q)))
             (n, p),
     ];
@@ -425,14 +426,26 @@ class _FilesViewState extends State<FilesView> {
     final s = widget.s;
     Notebook? target = s.notebooks.length == 1 ? s.notebooks.first : null;
     target ??= await showModalBottomSheet<Notebook>(context: context, backgroundColor: C.panel, shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(30)), side: const BorderSide(color: C.line, width: 1)), builder: (c) => SafeArea(child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
-      Padding(padding: const EdgeInsets.all(16), child: Text('Add the PDF to which notebook?', style: serif(22))),
+      Padding(padding: const EdgeInsets.all(16), child: Text('Add the file to which notebook?', style: serif(22))),
       for (final n in s.notebooks) ListTile(leading: const Icon(Icons.menu_book_outlined), title: Text(n.title), subtitle: n.folder.isEmpty ? null : Text(n.folder), onTap: () => Navigator.pop(c, n)),
       const SizedBox(height: 8),
     ]))));
     if (target == null) return;
-    final f = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: ['pdf'], withData: true);
+    final f = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: ['pdf', ...textExtensions], withData: true);
     final file = f?.files.single;
     if (file == null || file.bytes == null || !mounted) return;
+    if (isTextFile(file.name)) {
+      try {
+        final p = importTextFile(file.name, file.bytes!);
+        if (target.sources.any((x) => x.id == p.id)) { toast(context, '"${target.title}" already has that file.', error: true); return; }
+        target.sources.add(p);
+        s.changed();
+        if (mounted) toast(context, 'Added "${p.title}" to "${target.title}"');
+      } catch (e) {
+        if (mounted) toast(context, e is String ? e : 'Could not read that file.', error: true);
+      }
+      return;
+    }
     if (file.bytes!.length > 50 * 1024 * 1024) { toast(context, 'PDFs can be up to 50 MB', error: true); return; }
     try {
       final pages = extractPdf(file.bytes!);
@@ -456,14 +469,14 @@ class _FilesViewState extends State<FilesView> {
     return SingleChildScrollView(
       padding: const EdgeInsets.all(24),
       child: Centered(max: 860, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [Expanded(child: Text('Files', style: h1(38))), if (widget.s.notebooks.isNotEmpty) NbBtn('Add PDF', icon: Icons.upload_file_rounded, onTap: _addPdf)]),
+        Row(children: [Expanded(child: Text('Files', style: h1(38))), if (widget.s.notebooks.isNotEmpty) NbBtn('Add file', icon: Icons.upload_file_rounded, onTap: _addPdf)]),
         const SizedBox(height: 6),
         Text('$total source${total == 1 ? '' : 's'} across ${widget.s.notebooks.length} notebook${widget.s.notebooks.length == 1 ? '' : 's'}.', style: const TextStyle(color: C.mute)),
         const SizedBox(height: 16),
         NbField(controller: find, hint: 'Search files by name, author or notebook', onChanged: (_) => setState(() {}), suffix: const Icon(Icons.search_rounded)),
         const SizedBox(height: 12),
         SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: [
-          for (final k in const [('all', 'All'), ('pdf', 'PDFs'), ('paper', 'Papers'), ('note', 'Pasted text')])
+          for (final k in const [('all', 'All'), ('pdf', 'PDFs'), ('paper', 'Papers'), ('note', 'Text')])
             Padding(padding: const EdgeInsets.only(right: 8), child: NbBtn(k.$2, small: true, primary: kind == k.$1, onTap: () => setState(() => kind = k.$1))),
         ])),
         const SizedBox(height: 16),
@@ -477,7 +490,7 @@ class _FilesViewState extends State<FilesView> {
             padding: const EdgeInsets.all(14),
             onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => NotebookScreen(widget.s, nb))),
             child: Row(children: [
-              Icon(p.kind == 'pdf' ? Icons.picture_as_pdf_outlined : p.kind == 'note' ? Icons.notes_rounded : Icons.article_outlined, size: 28),
+              Icon(p.kind == 'pdf' ? Icons.picture_as_pdf_outlined : (p.kind == 'note' || p.kind == 'doc') ? Icons.notes_rounded : Icons.article_outlined, size: 28),
               const SizedBox(width: 14),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(p.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),

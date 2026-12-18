@@ -1,3 +1,4 @@
+import 'text_import.dart';
 import 'audio.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -56,9 +57,20 @@ class _StudioViewState extends State<StudioView> {
   }
 
   Future<void> _pdf() async {
-    final f = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: ['pdf'], withData: true);
+    final f = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: ['pdf', ...textExtensions], withData: true);
     final file = f?.files.single;
     if (file == null || file.bytes == null) return;
+    if (isTextFile(file.name)) {
+      try {
+        final p = importTextFile(file.name, file.bytes!);
+        if (nb.sources.any((x) => x.id == p.id)) { toast(context, 'That file is already a source here.'); return; }
+        _addSource(p);
+        toast(context, 'Added "${p.title}" (${p.passages.length} ${p.passages.length == 1 ? 'section' : 'sections'})');
+      } catch (e) {
+        toast(context, e is String ? e : 'Could not read that file.', error: true);
+      }
+      return;
+    }
     if (file.bytes!.length > 50 * 1024 * 1024) { toast(context, 'PDFs can be up to 50 MB'); return; }
     setState(() => importing = true);
     await Future.delayed(const Duration(milliseconds: 50));
@@ -205,7 +217,7 @@ class _StudioViewState extends State<StudioView> {
         NbCard(shadow: false, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const Lb('Add your own material'),
           const SizedBox(height: 8),
-          Align(alignment: Alignment.centerLeft, child: NbBtn('Upload a PDF', icon: Icons.picture_as_pdf_outlined, busy: importing, onTap: importing ? null : _pdf)),
+          Align(alignment: Alignment.centerLeft, child: NbBtn('Upload a PDF, text or Markdown file', icon: Icons.upload_file_rounded, busy: importing, onTap: importing ? null : _pdf)),
           const SizedBox(height: 14),
           const Lb('Or paste text'),
           const SizedBox(height: 8),
@@ -220,7 +232,7 @@ class _StudioViewState extends State<StudioView> {
           })),
         ])),
         const SizedBox(height: 16),
-        if (nb.sources.isEmpty) const Padding(padding: EdgeInsets.only(bottom: 12), child: Text('No sources yet. Upload a PDF, search for papers or paste text above. You can still make flashcards, a quiz or a mind map from your own notes.', style: TextStyle(color: C.mute, height: 1.5))),
+        if (nb.sources.isEmpty) const Padding(padding: EdgeInsets.only(bottom: 12), child: Text('No sources yet. Upload a file, search for papers or paste text above. You can still make flashcards, a quiz or a mind map from your own notes.', style: TextStyle(color: C.mute, height: 1.5))),
         if (nb.sources.length > 1) const Padding(padding: EdgeInsets.only(bottom: 8), child: Text('Tick the sources the AI should read. None ticked means all.', style: TextStyle(color: C.mute, fontSize: 13))),
         for (final p in nb.sources) Padding(padding: const EdgeInsets.only(bottom: 10), child: NbRow(
           onTap: () => showPaper(context, p),

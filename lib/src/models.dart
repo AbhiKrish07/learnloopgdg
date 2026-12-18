@@ -14,10 +14,11 @@ class Paper {
   final int? year;
 
   String get authorLine => authors.isEmpty ? '' : (authors.length > 3 ? '${authors.take(3).join(', ')} et al.' : authors.join(', '));
-  String get meta => kind == 'note' ? 'Pasted text' : kind == 'pdf' ? 'PDF · ${passages.isEmpty ? 0 : passages.last['page']} pages' : [if (authorLine.isNotEmpty) authorLine, if (year != null) '$year', if (venue.isNotEmpty) venue].join(' · ');
+  bool get hasPassages => kind == 'pdf' || kind == 'doc';
+  String get meta => kind == 'note' ? 'Pasted text' : kind == 'doc' ? 'Text file · ${passages.length} ${passages.length == 1 ? 'section' : 'sections'}' : kind == 'pdf' ? 'PDF · ${passages.isEmpty ? 0 : passages.last['page']} pages' : [if (authorLine.isNotEmpty) authorLine, if (year != null) '$year', if (venue.isNotEmpty) venue].join(' · ');
   String get apa {
     if (kind == 'note') return '$title. Provided by the user.';
-    if (kind == 'pdf' || kind == 'passage') return title;
+    if (kind == 'pdf' || kind == 'doc' || kind == 'passage') return title;
     final who = authors.isEmpty ? 'Unknown author' : (authors.length > 6 ? '${authors.take(6).join(', ')}, et al.' : authors.join(', '));
     final link = doi.isNotEmpty ? doi : url;
     return '$who (${year ?? 'n.d.'}). $title.${venue.isNotEmpty ? ' $venue.' : ''}${link.isNotEmpty ? ' $link' : ''}';

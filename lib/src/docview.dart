@@ -24,7 +24,7 @@ void showPaper(BuildContext context, Paper x) => showModalBottomSheet(
           const SizedBox(height: 18),
           const Lb('Text'),
           const SizedBox(height: 8),
-          Text(x.passages.isEmpty ? x.abstract : x.abstract.isEmpty ? 'Text extracted from the PDF, by page:' : x.abstract, style: const TextStyle(height: 1.6, fontSize: 15)),
+          Text(x.passages.isEmpty ? x.abstract : x.abstract.isEmpty ? (x.kind == 'doc' ? 'The text, by section:' : 'Text extracted from the PDF, by page:') : x.abstract, style: const TextStyle(height: 1.6, fontSize: 15)),
           for (final ps in x.passages.where((p) => (p['text'] as String).isNotEmpty).take(60)) Padding(padding: const EdgeInsets.only(top: 12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Lb('Page ${ps['page']}'), const SizedBox(height: 4), Text(ps['text'], style: const TextStyle(height: 1.55, fontSize: 14))])),
           const SizedBox(height: 18),
           if (x.doi.isNotEmpty || x.url.isNotEmpty)

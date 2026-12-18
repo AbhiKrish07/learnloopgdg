@@ -408,7 +408,7 @@ double _cos(List<int> a, List<int> b) {
 /// Builds the meaning index for PDFs that do not have one yet. Quietly does nothing if it fails; keyword search still works.
 Future<void> ensureIndexed(Ai ai, Notebook nb, {Set<String>? only}) async {
   for (final x in nb.sources) {
-    if (x.kind != 'pdf' || x.vecs != null || x.passages.isEmpty) continue;
+    if (!x.hasPassages || x.vecs != null || x.passages.isEmpty) continue;
     if (only != null && only.isNotEmpty && !only.contains(x.id)) continue;
     try {
       final chunks = chunkPages(x.passages);
@@ -443,11 +443,11 @@ List<Paper> evidenceFor(Notebook nb, {String? query, Set<String>? only, int k = 
   final vec = <String, List<int>>{};
   for (final x in nb.sources) {
     if (only != null && only.isNotEmpty && !only.contains(x.id)) continue;
-    if (x.kind == 'pdf') {
+    if (x.hasPassages) {
       var ci = 0;
       for (final c in chunkPages(x.passages)) {
         final id = '${x.id}:${all.length}';
-        all.add(Paper(id: id, title: '${x.title}, p. ${c['page']}', abstract: c['text'], kind: 'passage'));
+        all.add(Paper(id: id, title: '${x.title}, ${x.kind == 'doc' ? 'section' : 'p.'} ${c['page']}', abstract: c['text'], kind: 'passage'));
         if (x.vecs != null && ci < x.vecs!.length) vec[id] = x.vecs![ci];
         ci++;
       }
@@ -515,7 +515,7 @@ class Coach {
   final Ai ai;
   /// Embeds the question (and indexes new PDFs once) so retrieval can match meaning, not just words. Null means keyword search only.
   Future<List<int>?> _queryVec(Notebook nb, String question, Set<String>? only) async {
-    if (!nb.sources.any((x) => x.kind == 'pdf')) return null;
+    if (!nb.sources.any((x) => x.hasPassages)) return null;
     try {
       await ensureIndexed(ai, nb, only: only);
       if (!nb.sources.any((x) => x.vecs != null)) return null;
