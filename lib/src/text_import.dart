@@ -1,14 +1,82 @@
 import 'dart:convert';
+import 'package:archive/archive.dart';
 import 'package:crypto/crypto.dart';
 import 'models.dart';
 
 /// Largest text or Markdown file accepted, so a notebook stays quick to open and sync.
 const maxTextBytes = 5 * 1024 * 1024;
 
-/// File types that are read as plain text.
-const textExtensions = ['txt', 'md', 'markdown'];
+/// Largest Word file accepted, and the most text it may unpack to (a guard against files built to blow up when opened).
+const maxDocxBytes = 10 * 1024 * 1024;
+const maxDocxXmlBytes = 40 * 1024 * 1024;
+
+/// File types read as text on this device: plain text, Markdown and Word (.docx).
+const textExtensions = ['txt', 'md', 'markdown', 'docx'];
 
 bool isTextFile(String name) => textExtensions.contains(name.split('.').last.toLowerCase());
+
+/// Reads any of the supported text-like files. Throws a message fit to show the person.
+Paper importDocument(String fileName, List<int> bytes) {
+  final n = fileName.toLowerCase();
+  if (n.endsWith('.docx')) return importDocx(fileName, bytes);
+  if (n.endsWith('.doc')) throw 'Old Word files (.doc) are not supported. Save it as .docx and try again.';
+  return importTextFile(fileName, bytes);
+}
+
+/// Reads a Word (.docx) file on this device: paragraphs, headings, lists and table cells, as text. Images, comments and tracked
+/// deletions are not read. The first Title or Heading 1 paragraph names the source.
+Paper importDocx(String fileName, List<int> bytes) {
+  if (bytes.length > maxDocxBytes) throw 'Word files can be up to 10 MB.';
+  Archive zip;
+  try {
+    zip = ZipDecoder().decodeBytes(bytes);
+  } catch (_) {
+    throw 'That does not look like a Word (.docx) file. A password-protected file cannot be read.';
+  }
+  final entry = zip.findFile('word/document.xml');
+  if (entry == null) throw 'That does not look like a Word (.docx) file.';
+  if (entry.size > maxDocxXmlBytes) throw 'That Word file is too large to read.';
+  final xml = utf8.decode(entry.content as List<int>, allowMalformed: true);
+
+  final paras = <String>[];
+  String? heading;
+  for (final m in RegExp(r'<w:p[ >][\s\S]*?</w:p>').allMatches(xml)) {
+    final p = m.group(0)!;
+    // Deleted text (tracked changes) is not part of the document.
+    final live = p.replaceAll(RegExp(r'<w:del [\s\S]*?</w:del>'), '');
+    final b = StringBuffer();
+    for (final t in RegExp(r'<w:t(?: [^>]*)?>([\s\S]*?)</w:t>|<w:tab/>|<w:br/>|<w:cr/>').allMatches(live)) {
+      final all = t.group(0)!;
+      if (all.startsWith('<w:tab')) {
+        b.write(' ');
+      } else if (all.startsWith('<w:br') || all.startsWith('<w:cr')) {
+        b.write('\n');
+      } else {
+        b.write(_unescapeXml(t.group(1) ?? ''));
+      }
+    }
+    final line = b.toString().trim();
+    if (line.isEmpty) continue;
+    heading ??= RegExp(r'<w:pStyle w:val="(?:Title|Heading1|heading1)"').hasMatch(p) ? line : null;
+    paras.add(line);
+  }
+  final text = paras.join('\n\n').trim();
+  if (text.length < 40) throw 'That file has too little text to use.';
+  var title = (heading ?? fileName.replaceAll(RegExp(r'\.docx$', caseSensitive: false), '')).trim();
+  if (title.isEmpty) title = 'Word document';
+  if (title.length > 120) title = title.substring(0, 120);
+  return _source(title, text);
+}
+
+String _unescapeXml(String s) => s
+    .replaceAllMapped(RegExp(r'&#x([0-9a-fA-F]+);'), (m) => String.fromCharCode(int.parse(m.group(1)!, radix: 16)))
+    .replaceAllMapped(RegExp(r'&#(\d+);'), (m) => String.fromCharCode(int.parse(m.group(1)!)))
+    .replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&quot;', '"').replaceAll('&apos;', "'").replaceAll('&amp;', '&');
+
+Paper _source(String title, String text) {
+  final id = 'doc-${sha256.convert(utf8.encode(text.replaceAll(RegExp(r'\s+'), ' ').toLowerCase())).toString().substring(0, 16)}';
+  return Paper(id: id, title: title, kind: 'doc', abstract: text.substring(0, text.length < 400 ? text.length : 400).replaceAll(RegExp(r'\s+'), ' '), passages: sectionsOf(text));
+}
 
 /// Turns a .txt, .md or .markdown file into a source whose passages are searched and cited like PDF pages.
 /// Throws a message fit to show the person. The id comes from the content, so adding the same file twice is detectable.
@@ -32,9 +100,7 @@ Paper importTextFile(String fileName, List<int> bytes) {
   if (title.isEmpty) title = 'Text file';
   if (title.length > 120) title = title.substring(0, 120);
 
-  final passages = sectionsOf(text);
-  final id = 'doc-${sha256.convert(utf8.encode(text.replaceAll(RegExp(r'\s+'), ' ').toLowerCase())).toString().substring(0, 16)}';
-  return Paper(id: id, title: title, kind: 'doc', abstract: text.substring(0, text.length < 400 ? text.length : 400).replaceAll(RegExp(r'\s+'), ' '), passages: passages);
+  return _source(title, text);
 }
 
 /// Splits text into numbered sections of about 1800 characters, breaking at blank lines where it can.

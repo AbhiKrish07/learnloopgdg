@@ -436,7 +436,7 @@ class _FilesViewState extends State<FilesView> {
     if (file == null || file.bytes == null || !mounted) return;
     if (isTextFile(file.name)) {
       try {
-        final p = importTextFile(file.name, file.bytes!);
+        final p = importDocument(file.name, file.bytes!);
         if (target.sources.any((x) => x.id == p.id)) { toast(context, '"${target.title}" already has that file.', error: true); return; }
         target.sources.add(p);
         s.changed();

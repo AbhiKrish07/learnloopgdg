@@ -75,5 +75,5 @@ Studio, Audio overview writes a short two-host conversation (Alex and Sam) about
 ## Password reset and isolation test
 Online accounts can reset a password from the sign-in screen (email code or link). Local-only accounts have no email and cannot. `supabase/tests/isolation.sql` is a self-rolling-back check that users cannot reach each other's data; see BETA_CHECKLIST.md.
 
-## Text and Markdown files
-Studio (Upload) and Files (Add file) accept `.txt`, `.md` and `.markdown` as well as PDFs, up to 5 MB. Markdown keeps its words and loses its markup; the title comes from the first heading. The text is cut into numbered sections that are searched and cited like PDF pages ("section 3"). Adding the same content twice to one notebook is refused. Word (.docx) files are not supported yet.
+## Word, text and Markdown files
+Studio (Upload) and Files (Add file) accept `.docx`, `.txt`, `.md` and `.markdown` as well as PDFs. Text and Markdown can be up to 5 MB, Word files up to 10 MB. Word files are read on this device: paragraphs, headings, lists and table cells; images, comments and tracked deletions are skipped, and old `.doc` or password-protected files are refused with a message. Markdown keeps its words and loses its markup; the title comes from the first heading. The text is cut into numbered sections that are searched and cited like PDF pages ("section 3"). Adding the same content twice to one notebook is refused.

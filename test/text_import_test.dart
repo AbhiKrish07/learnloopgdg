@@ -16,7 +16,7 @@ void main() {
     expect(p.passages, isNotEmpty);
     expect(p.passages.first['page'], 1);
     expect(p.hasPassages, true);
-    expect(p.meta, startsWith('Text file'));
+    expect(p.meta, startsWith('Document'));
   });
 
   test('markdown: title from the first heading, markup removed, words kept', () {

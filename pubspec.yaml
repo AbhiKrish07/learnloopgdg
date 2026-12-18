@@ -41,6 +41,7 @@ dependencies:
   hive_ce: ^2.25.0
   hive_ce_flutter: ^2.6.2
   crypto: ^3.0.8
+  archive: ^4.0.7
   file_picker: ^8.3.7
   syncfusion_flutter_pdf: ^35.2.17
   supabase_flutter: ^2.18.5

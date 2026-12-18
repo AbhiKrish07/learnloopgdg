@@ -62,7 +62,7 @@ class _StudioViewState extends State<StudioView> {
     if (file == null || file.bytes == null) return;
     if (isTextFile(file.name)) {
       try {
-        final p = importTextFile(file.name, file.bytes!);
+        final p = importDocument(file.name, file.bytes!);
         if (nb.sources.any((x) => x.id == p.id)) { toast(context, 'That file is already a source here.'); return; }
         _addSource(p);
         toast(context, 'Added "${p.title}" (${p.passages.length} ${p.passages.length == 1 ? 'section' : 'sections'})');
@@ -217,7 +217,7 @@ class _StudioViewState extends State<StudioView> {
         NbCard(shadow: false, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const Lb('Add your own material'),
           const SizedBox(height: 8),
-          Align(alignment: Alignment.centerLeft, child: NbBtn('Upload a PDF, text or Markdown file', icon: Icons.upload_file_rounded, busy: importing, onTap: importing ? null : _pdf)),
+          Align(alignment: Alignment.centerLeft, child: NbBtn('Upload a PDF, Word, text or Markdown file', icon: Icons.upload_file_rounded, busy: importing, onTap: importing ? null : _pdf)),
           const SizedBox(height: 14),
           const Lb('Or paste text'),
           const SizedBox(height: 8),
