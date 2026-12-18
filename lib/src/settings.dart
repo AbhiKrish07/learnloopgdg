@@ -166,5 +166,5 @@ class _PetPreview extends StatelessWidget {
   const _PetPreview(this.pet);
   final Pet pet;
   @override
-  Widget build(BuildContext context) => SizedBox(width: 64, height: 64, child: CustomPaint(painter: pet == Pet.loop ? BuddyPainter(Mood.happy, const Color(0xFF8E73DB), 0, false) : SimplePetPainter(pet, Mood.idle, 0, false)));
+  Widget build(BuildContext context) => SizedBox(width: 64, height: 64, child: CustomPaint(painter: pet == Pet.loop ? BuddyPainter(Mood.happy, const Color(0xFFF08A5D), 0, false) : SimplePetPainter(pet, Mood.idle, 0, false)));
 }

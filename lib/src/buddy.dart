@@ -22,9 +22,9 @@ String petName(Pet p) => switch (p) { Pet.ghost => 'Ghost', Pet.shadow => 'Shado
 /// How the study buddy feels. It follows what the AI is doing.
 enum Mood { idle, happy, thinking, alert, sleepy }
 
-/// "Loop", the study buddy: a purple blob with a bold outline, drawn in code so it scales cleanly and needs no image files.
+/// "Loop", the study buddy: an orange blob with a bold outline, drawn in code so it scales cleanly and needs no image files.
 class Buddy extends StatefulWidget {
-  const Buddy({super.key, this.size = 72, this.mood = Mood.idle, this.color = const Color(0xFF8E73DB), this.animate = true, this.shadow = false});
+  const Buddy({super.key, this.size = 72, this.mood = Mood.idle, this.color = const Color(0xFFF08A5D), this.animate = true, this.shadow = false});
   final double size;
   final Mood mood;
   final Color color;

@@ -220,7 +220,7 @@ class _LibraryState extends State<Library> {
   Widget build(BuildContext context) => SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Centered(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [Expanded(child: Text('Library', style: h1(38))), if (!localOnly) ...[NbBtn('Open shared', icon: Icons.link_rounded, primary: false, onTap: () => _openShared(context)), const SizedBox(width: 10)], NbBtn('New notebook', icon: Icons.add_rounded, onTap: () => _new(context))]),
+          Row(children: [Expanded(child: Text('My Notes', style: h1(46))), if (!localOnly) ...[NbBtn('Open shared', icon: Icons.link_rounded, primary: false, onTap: () => _openShared(context)), const SizedBox(width: 10)], NbBtn('New notebook', icon: Icons.add_rounded, onTap: () => _new(context))]),
           const SizedBox(height: 14),
           if (s.notebooks.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 16), child: NbField(controller: find, hint: 'Search all notebooks', onChanged: (_) => setState(() {}), suffix: find.text.isEmpty ? const Icon(Icons.search_rounded) : IconButton(icon: const Icon(Icons.close_rounded), onPressed: () { find.clear(); setState(() {}); }))),
           if (s.notebooks.isNotEmpty || s.folders.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 16), child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: [
@@ -246,13 +246,12 @@ class _LibraryState extends State<Library> {
                       onLongPress: () => _more(nb),
                       onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => NotebookScreen(s, nb))),
                       child: Container(
-                        decoration: BoxDecoration(color: C.covers[nb.color % 5], borderRadius: const BorderRadius.horizontal(left: Radius.circular(6), right: Radius.circular(14)), boxShadow: softShadow),
+                        decoration: BoxDecoration(color: C.covers[nb.color % 5], borderRadius: BorderRadius.circular(30), boxShadow: softShadow),
                         child: Row(children: [
-                          Container(width: 14, decoration: BoxDecoration(color: Colors.black.withValues(alpha: .08), borderRadius: const BorderRadius.horizontal(left: Radius.circular(6)))),
-                          Expanded(child: Padding(padding: const EdgeInsets.fromLTRB(14, 44, 14, 16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Expanded(child: Padding(padding: const EdgeInsets.fromLTRB(20, 52, 18, 18), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                             if (nb.subject.isNotEmpty) Lb(nb.subject, color: C.ink),
                             const SizedBox(height: 6),
-                            Text(nb.title, maxLines: 4, overflow: TextOverflow.ellipsis, style: serif(20, h: 1.2)),
+                            Text(nb.title, maxLines: 4, overflow: TextOverflow.ellipsis, style: serif(26, h: 1.1)),
                           ]))),
                         ]),
                       ),

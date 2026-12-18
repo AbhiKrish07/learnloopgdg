@@ -3,39 +3,39 @@ import 'package:google_fonts/google_fonts.dart';
 
 /// Tokens from the LearnLoop design canvas (light): cream paper, hard black outlines, clay accent.
 class C {
-  static const bg = Color(0xFFF2F3F7);
-  static const panel = Colors.white;
-  static const ink = Color(0xFF1B1D22);
-  static const mute = Color(0xFF6B7280);
-  static const accent = Color(0xFFDCE8FF); // soft blue fill (selected rows, tools)
-  static const blue = Color(0xFF2F6BFF); // primary actions, focus
-  static const line = Color(0xFFE2E5EC); // hairline borders
-  static const green = Color(0xFF34A853);
-  static const slip = Color(0xFFFFF4C7);
+  static const bg = Color(0xFFF6F0D9); // warm cream
+  static const panel = Color(0xFFFFFCF0);
+  static const ink = Color(0xFF111111);
+  static const mute = Color(0xFF6F6A58);
+  static const accent = Color(0xFFF6D44C); // sunny yellow: selected tools and rows
+  static const blue = Color(0xFF111111); // primary actions and focus are black, like the reference
+  static const line = Color(0xFFE6DDB8); // hairline borders
+  static const green = Color(0xFF7DBF6E);
+  static const slip = Color(0xFFFBE98A);
   static const warn = Color(0xFFF59E0B);
   static const marker = Color(0xFFD97706);
-  static const track = Color(0xFFE5E8EE);
-  static const grid = Color(0xFFE5E8EE);
+  static const track = Color(0xFFEAE2BF);
+  static const grid = Color(0xFFE9E1BE);
   static const bad = Color(0xFFD64545);
-  static const covers = [Color(0xFFBBD6EA), Color(0xFFB7E0C7), Color(0xFFCFC3F7), Color(0xFFF2DC8A), Color(0xFFF0C4D6)];
+  static const covers = [Color(0xFFF08A5D), Color(0xFFF6D44C), Color(0xFFA9D67F), Color(0xFF9CC4EC), Color(0xFFF3B7A0)];
 }
 
 /// Soft card shadow (replaces the old hard offset one).
-const softShadow = [BoxShadow(color: Color(0x14101828), blurRadius: 14, offset: Offset(0, 4))];
+const softShadow = [BoxShadow(color: Color(0x1A3B3210), blurRadius: 14, offset: Offset(0, 4))];
 
-TextStyle h1([double size = 44]) => GoogleFonts.inter(fontSize: size, fontWeight: FontWeight.w700, letterSpacing: -.03 * size, color: C.ink, height: 1.05);
-TextStyle serif(double size, {Color color = C.ink, double? h}) => GoogleFonts.inter(fontSize: size, fontWeight: FontWeight.w600, letterSpacing: -.01 * size, color: color, height: h);
+TextStyle h1([double size = 44]) => GoogleFonts.dmSerifDisplay(fontSize: size, letterSpacing: -.01 * size, color: C.ink, height: 1.05);
+TextStyle serif(double size, {Color color = C.ink, double? h}) => GoogleFonts.dmSerifDisplay(fontSize: size, color: color, height: h);
 TextStyle hand(double size, {Color color = C.ink, FontWeight w = FontWeight.w500}) => GoogleFonts.caveat(fontSize: size, fontWeight: w, color: color, height: 1.4);
 
 ThemeData buildTheme() {
   final base = ThemeData(useMaterial3: true, brightness: Brightness.light);
   return base.copyWith(
     scaffoldBackgroundColor: C.bg,
-    colorScheme: ColorScheme.fromSeed(seedColor: C.blue, primary: C.blue, surface: C.bg),
+    colorScheme: ColorScheme.fromSeed(seedColor: C.accent, primary: C.ink, surface: C.bg),
     textTheme: base.textTheme.apply(bodyColor: C.ink, displayColor: C.ink),
     dividerColor: C.line,
     textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(foregroundColor: C.ink)),
-    filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(backgroundColor: C.blue, foregroundColor: Colors.white)),
+    filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(backgroundColor: C.ink, foregroundColor: Colors.white)),
     outlinedButtonTheme: OutlinedButtonThemeData(style: OutlinedButton.styleFrom(foregroundColor: C.ink, side: const BorderSide(color: C.line, width: 1))),
     iconButtonTheme: IconButtonThemeData(style: IconButton.styleFrom(foregroundColor: C.ink)),
     iconTheme: const IconThemeData(color: C.ink),
@@ -65,13 +65,13 @@ class NbCard extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         decoration: BoxDecoration(
           color: color,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(26),
           border: Border.all(color: border, width: 1),
           boxShadow: shadow ? softShadow : null,
         ),
         child: Material(
           color: Colors.transparent,
-          borderRadius: BorderRadius.circular(17),
+          borderRadius: BorderRadius.circular(25),
           clipBehavior: Clip.antiAlias,
           child: InkWell(onTap: onTap, onLongPress: onLongPress, child: Padding(padding: padding, child: child)),
         ),
@@ -105,13 +105,13 @@ class NbBtn extends StatelessWidget {
       opacity: off ? .5 : 1,
       child: Container(
         decoration: BoxDecoration(
-          color: primary ? C.blue : C.panel,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: primary ? C.blue : C.line, width: 1),
+          color: primary ? C.ink : C.panel,
+          borderRadius: BorderRadius.circular(99),
+          border: Border.all(color: primary ? C.ink : C.line, width: 1),
         ),
         child: Material(
           color: Colors.transparent,
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(99),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: off ? null : onTap,
@@ -141,7 +141,7 @@ class NbChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Semantics(button: onTap != null, selected: on, label: label, excludeSemantics: true, child: Container(
         decoration: BoxDecoration(
-          color: fill ?? (on ? C.blue : C.panel),
+          color: fill ?? (on ? C.ink : C.panel),
           borderRadius: BorderRadius.circular(99),
           border: Border.all(color: C.line, width: 1),
         ),
@@ -191,8 +191,8 @@ class NbField extends StatelessWidget {
           fillColor: Colors.white,
           isDense: false,
           contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: _hard),
-          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: _hard),
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: _hard),
+          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: _hard),
           focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: C.blue, width: 1.5)),
         ),
       );
@@ -207,7 +207,7 @@ class NbSwitch extends StatelessWidget {
         onTap: () => onChanged(!value),
         child: Container(
           width: 52, height: 30, padding: const EdgeInsets.all(3),
-          decoration: BoxDecoration(color: value ? C.blue : C.track, borderRadius: BorderRadius.circular(99)),
+          decoration: BoxDecoration(color: value ? C.ink : C.track, borderRadius: BorderRadius.circular(99)),
           child: AnimatedAlign(duration: const Duration(milliseconds: 150), alignment: value ? Alignment.centerRight : Alignment.centerLeft, child: Container(width: 22, height: 22, decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle, boxShadow: softShadow))),
         ),
       );
@@ -221,7 +221,7 @@ class Seg<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.all(3),
-        decoration: BoxDecoration(color: C.track, borderRadius: BorderRadius.circular(11)),
+        decoration: BoxDecoration(color: C.track, borderRadius: BorderRadius.circular(99)),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           for (final e in options.entries)
             GestureDetector(
@@ -230,7 +230,7 @@ class Seg<T> extends StatelessWidget {
                 constraints: const BoxConstraints(minHeight: 38),
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 alignment: Alignment.center,
-                decoration: BoxDecoration(color: e.key == value ? C.blue : Colors.transparent, borderRadius: BorderRadius.circular(8)),
+                decoration: BoxDecoration(color: e.key == value ? C.ink : Colors.transparent, borderRadius: BorderRadius.circular(99)),
                 child: Text(e.value, style: TextStyle(fontSize: 14, color: e.key == value ? Colors.white : C.mute, fontWeight: e.key == value ? FontWeight.w700 : FontWeight.w400)),
               ),
             ),
