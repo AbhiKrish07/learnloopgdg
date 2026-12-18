@@ -9,7 +9,7 @@ import 'models.dart';
 import 'theme.dart';
 
 const pageW = 800.0, pageH = 1100.0;
-const penColors = [0xFF0B0B0B, 0xFF1D4ED8, 0xFFB23A24, 0xFF3E8E62, 0xFFC98A00, 0xFFE07A1F, 0xFF0E9AA7, 0xFFD6336C];
+const penColors = [0xFF0B0B0B, 0xFF0284C7, 0xFFB23A24, 0xFF3E8E62, 0xFFC98A00, 0xFFE07A1F, 0xFF0E9AA7, 0xFFD6336C];
 const paperColors = {'white': Color(0xFFFFFFFF), 'cream': Color(0xFFFFF7DD), 'gray': Color(0xFFEDEDE8)};
 const penTypes = {'pen': 'Ballpoint', 'fountain': 'Fountain', 'pencil': 'Pencil'};
 const shapeTypes = {'line': 'Line', 'arrow': 'Arrow', 'rect': 'Rectangle', 'ellipse': 'Ellipse', 'triangle': 'Triangle'};

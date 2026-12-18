@@ -214,9 +214,9 @@ class _NotebookScreenState extends State<NotebookScreen> {
 
   Widget _top(bool narrow) => Container(
         padding: const EdgeInsets.fromLTRB(4, 6, 12, 6),
-        decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: C.line, width: 1)), color: C.panel),
+        color: C.bg,
         child: Row(children: [
-          IconButton(tooltip: 'Library', onPressed: () => Navigator.pop(context), icon: const Icon(Icons.arrow_back_rounded)),
+          Padding(padding: const EdgeInsets.only(left: 6, right: 6), child: IconButton(style: IconButton.styleFrom(backgroundColor: C.track), tooltip: 'Library', onPressed: () => Navigator.pop(context), icon: const Icon(Icons.arrow_back_rounded))),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(nb.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: serif(narrow ? 20 : 24)),
             Row(children: [
@@ -395,7 +395,7 @@ class _NotebookScreenState extends State<NotebookScreen> {
           button: true, selected: tool == id, label: tip,
           child: GestureDetector(
             onTap: () => _pickTool(id),
-            child: Container(width: 44, height: 44, decoration: BoxDecoration(color: tool == id ? C.accent : C.panel, borderRadius: BorderRadius.circular(12), border: Border.all(color: tool == id ? C.blue : C.line, width: 1)), child: Icon(icon, size: 22, color: tool == id ? C.blue : C.ink)),
+            child: Container(width: 42, height: 42, decoration: BoxDecoration(color: tool == id ? C.accent : Colors.transparent, shape: BoxShape.circle), child: Icon(icon, size: 22, color: tool == id ? C.ink : C.bg)),
           ),
         )),
       );
@@ -404,13 +404,18 @@ class _NotebookScreenState extends State<NotebookScreen> {
     Widget ic(IconData i, String tip, VoidCallback? f) => IconButton(tooltip: tip, onPressed: f, icon: Icon(i), visualDensity: VisualDensity.compact);
     // Wraps onto a second line when the screen is narrow, so every button stays reachable without sideways scrolling.
     return Padding(
-      padding: EdgeInsets.fromLTRB(narrow ? 10 : 16, 8, 12, 2),
-      child: Wrap(crossAxisAlignment: WrapCrossAlignment.center, runSpacing: 4, children: [
+      padding: EdgeInsets.fromLTRB(narrow ? 10 : 16, 6, narrow ? 10 : 16, 2),
+      child: Container(
+      padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+      decoration: BoxDecoration(color: C.ink, borderRadius: BorderRadius.circular(30), boxShadow: softShadow),
+      child: Theme(
+      data: Theme.of(context).copyWith(iconTheme: const IconThemeData(color: C.bg), iconButtonTheme: IconButtonThemeData(style: IconButton.styleFrom(foregroundColor: C.bg, disabledForegroundColor: const Color(0x55F6F0D9)))),
+      child: DefaultTextStyle.merge(style: const TextStyle(color: C.bg), child: Wrap(crossAxisAlignment: WrapCrossAlignment.center, runSpacing: 4, children: [
         for (final id in _toolIcons.keys) t(id),
-        Container(width: 2, height: 28, margin: const EdgeInsets.symmetric(horizontal: 6), color: C.ink.withValues(alpha: .2)),
+        Container(width: 2, height: 28, margin: const EdgeInsets.symmetric(horizontal: 6), color: C.bg.withValues(alpha: .25)),
         // Quick colour dots for the drawing tools.
         if (const {'pen', 'marker', 'shape'}.contains(tool))
-          for (final c in penColors.take(5)) GestureDetector(onTap: () => setState(() => color = c), child: Container(width: 26, height: 26, margin: const EdgeInsets.only(right: 7), decoration: BoxDecoration(color: Color(c), shape: BoxShape.circle, border: Border.all(color: color == c ? C.blue : C.line, width: color == c ? 3 : 1)))),
+          for (final c in penColors.take(5)) GestureDetector(onTap: () => setState(() => color = c), child: Container(width: 26, height: 26, margin: const EdgeInsets.only(right: 7), decoration: BoxDecoration(color: Color(c), shape: BoxShape.circle, border: Border.all(color: color == c ? C.accent : const Color(0x55F6F0D9), width: color == c ? 3 : 1)))),
         Row(mainAxisSize: MainAxisSize.min, children: [
         ic(Icons.undo_rounded, 'Undo', st?.canUndo == true ? () { st!.undo(); setState(() {}); } : null),
         ic(Icons.redo_rounded, 'Redo', st?.canRedo == true ? () { st!.redo(); setState(() {}); } : null),
@@ -452,7 +457,8 @@ class _NotebookScreenState extends State<NotebookScreen> {
             PopupMenuItem(value: 'md', child: Text('Copy as Markdown')),
           ],
         ),
-      ]),
+      ]))),
+      ),
     );
   }
 

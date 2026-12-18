@@ -217,14 +217,15 @@ class _LibraryState extends State<Library> {
   }
 
   @override
-  Widget build(BuildContext context) => SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
+  Widget build(BuildContext context) => Stack(children: [
+        Positioned.fill(child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(24, 24, 24, 120),
         child: Centered(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [Expanded(child: Text('My Notes', style: h1(46))), if (!localOnly) ...[NbBtn('Open shared', icon: Icons.link_rounded, primary: false, onTap: () => _openShared(context)), const SizedBox(width: 10)], NbBtn('New notebook', icon: Icons.add_rounded, onTap: () => _new(context))]),
+          Row(children: [Expanded(child: Text('My\nNotes', style: h1(54))), if (!localOnly) NbBtn('Open shared', icon: Icons.link_rounded, primary: false, small: true, onTap: () => _openShared(context))]),
           const SizedBox(height: 14),
           if (s.notebooks.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 16), child: NbField(controller: find, hint: 'Search all notebooks', onChanged: (_) => setState(() {}), suffix: find.text.isEmpty ? const Icon(Icons.search_rounded) : IconButton(icon: const Icon(Icons.close_rounded), onPressed: () { find.clear(); setState(() {}); }))),
           if (s.notebooks.isNotEmpty || s.folders.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 16), child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: [
-            Padding(padding: const EdgeInsets.only(right: 8), child: NbBtn('All', small: true, primary: folder == null, onTap: () => setState(() => folder = null))),
+            Padding(padding: const EdgeInsets.only(right: 8), child: NbBtn('All ${s.notebooks.length}', small: true, primary: folder == null, onTap: () => setState(() => folder = null))),
             for (final f in s.folders) Padding(padding: const EdgeInsets.only(right: 8), child: NbBtn(f, small: true, icon: Icons.folder_outlined, primary: folder == f, onTap: () => setState(() => folder = f))),
             NbBtn('New folder', small: true, primary: false, icon: Icons.create_new_folder_outlined, onTap: _newFolder),
             Padding(padding: const EdgeInsets.only(left: 8), child: PopupMenuButton<String>(
@@ -271,7 +272,9 @@ class _LibraryState extends State<Library> {
                 ])),
             ]),
         ])),
-      );
+      )),
+        Positioned(right: 24, bottom: 24, child: Semantics(button: true, label: 'New notebook', child: GestureDetector(onTap: () => _new(context), child: Container(width: 68, height: 68, decoration: const BoxDecoration(color: C.ink, shape: BoxShape.circle, boxShadow: softShadow), child: const Icon(Icons.add_rounded, color: Colors.white, size: 34))))),
+      ]);
 }
 
 class Growth extends StatelessWidget {
