@@ -71,3 +71,6 @@ Studio, Study feed turns your sources and notes into a scrollable feed of about 
 
 ## Audio overviews
 Studio, Audio overview writes a short two-host conversation (Alex and Sam) about your sources, grounded only in them, then Gemini's speech model turns it into audio. The words always appear; the sound is stored on this device only (not synced or shared), so another device shows the conversation and a "Make the audio" button. It needs a source or typed notes and uses a few AI calls (one for the script, one per few turns for the sound). The speech model is `gemini-2.5-flash-preview-tts` and can be changed with `--dart-define=GEMINI_TTS_MODEL=...`. Signed-in users go through the Supabase `ai` function, which needs redeploying once so it knows the new `tts` action. Not yet tried against the real speech service.
+
+## Password reset and isolation test
+Online accounts can reset a password from the sign-in screen (email code or link). Local-only accounts have no email and cannot. `supabase/tests/isolation.sql` is a self-rolling-back check that users cannot reach each other's data; see BETA_CHECKLIST.md.

@@ -37,10 +37,19 @@ class LearnLoopApp extends StatefulWidget {
 class _LearnLoopAppState extends State<LearnLoopApp> {
   late final AuthApi auth = localOnly ? Auth(widget.box) : CloudAuth();
   Store? store;
+  final nav = GlobalKey<NavigatorState>();
+  StreamSubscription<void>? _recovery;
+
+  @override
+  void dispose() { _recovery?.cancel(); super.dispose(); }
 
   @override
   void initState() {
     super.initState();
+    // Opening the reset link in the email signs the person in; make them choose a new password before anything else.
+    _recovery = auth.recovery.listen((_) {
+      nav.currentState?.push(MaterialPageRoute<void>(builder: (_) => NewPassword(auth, (a) { if (store == null) _in(a); })));
+    });
     final a = auth.current;
     AiConfig.cloudReady = () => !localOnly && auth.current != null;
     if (a != null) store = _make(a);
@@ -63,6 +72,7 @@ class _LearnLoopAppState extends State<LearnLoopApp> {
   @override
   Widget build(BuildContext context) => MaterialApp(
         title: 'LearnLoop',
+        navigatorKey: nav,
         debugShowCheckedModeBanner: false,
         theme: buildTheme(),
         home: store == null ? SignIn(auth, _in) : !store!.onboarded ? Welcome(onDone: (ai) async { await store!.setPref('consent', ai); await store!.setPref('onboarded', true); setState(() {}); }) : HomeScreen(store!, account: auth.current!, onSignOut: _out, key: ValueKey(store!.userId)),

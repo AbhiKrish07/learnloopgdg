@@ -37,3 +37,15 @@ The `ai` Edge Function is deployed, but the Gemini key it uses is a Supabase sec
 - iOS (TestFlight): needs an Apple Developer account. Open `ios/Runner.xcworkspace` in Xcode, pick your Team under Signing, bundle id is `app.learnloop.learnloop` (change it if taken), then `flutter build ipa` and upload with Transporter, or Product, Archive, Distribute. Add testers under TestFlight in App Store Connect.
 - Web: `flutter build web --release` and host the `build/web` folder.
 - Tell testers: notebooks live on the device and sync when signed in; recordings stay on one device; sharing is a read-only copy; early builds can lose data.
+
+## Password reset (one dashboard step for you)
+The app sends the reset email and accepts either the **code** from it or the **link** in it. For the code to appear, open Supabase, Authentication, Email Templates, Reset Password, and add this line to the template body (keep the existing link):
+
+```
+Your reset code: {{ .Token }}
+```
+
+Then test once: Sign in screen, "Forgot your password?", enter your email, use the code and a new password. The link needs a redirect address that opens the app (the web address on web); until you set one, use the code.
+
+## Database isolation test
+`supabase/tests/isolation.sql` checks, as two throwaway users, that neither can read, change or delete the other's notebooks, shares or AI usage, and that signed-out visitors see nothing. It rolls itself back. A pass ends with the message "ISOLATION OK (all 18 checks passed, rolled back)". Re-run it after any change to the database policies.

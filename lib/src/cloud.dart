@@ -58,6 +58,49 @@ class CloudAuth implements AuthApi {
 
   @override
   Future<void> signOut() => _db.auth.signOut();
+
+  @override
+  bool get canReset => true;
+
+  @override
+  Future<void> sendReset(String email) async {
+    final e = email.trim();
+    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(e)) throw 'Enter a valid email address.';
+    try {
+      await _db.auth.resetPasswordForEmail(e);
+    } on AuthException catch (x) {
+      throw x.message;
+    }
+  }
+
+  @override
+  Future<Account> resetWithCode(String email, String code, String newPassword) async {
+    final bad = passwordProblem(newPassword);
+    if (bad != null) throw bad;
+    final c = code.trim();
+    if (c.isEmpty) throw 'Enter the code from the email.';
+    try {
+      await _db.auth.verifyOTP(email: email.trim(), token: c, type: OtpType.recovery);
+      return await updatePassword(newPassword);
+    } on AuthException catch (x) {
+      throw x.message;
+    }
+  }
+
+  @override
+  Future<Account> updatePassword(String newPassword) async {
+    final bad = passwordProblem(newPassword);
+    if (bad != null) throw bad;
+    try {
+      final r = await _db.auth.updateUser(UserAttributes(password: newPassword));
+      return _from(r.user!);
+    } on AuthException catch (x) {
+      throw x.message;
+    }
+  }
+
+  @override
+  Stream<void> get recovery => _db.auth.onAuthStateChange.where((s) => s.event == AuthChangeEvent.passwordRecovery).map((_) {});
 }
 
 /// One JSON document per user, last write wins. RLS limits each user to their own row.

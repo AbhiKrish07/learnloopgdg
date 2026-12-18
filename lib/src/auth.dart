@@ -16,7 +16,20 @@ abstract class AuthApi {
   Future<Account> signIn(String email, String pw);
   Future<Account> guest();
   Future<void> signOut();
+
+  /// Password reset by email. Local accounts have no email, so they cannot reset.
+  bool get canReset;
+  Future<void> sendReset(String email);
+  /// Checks the code from the email and sets the new password. Signs the person in.
+  Future<Account> resetWithCode(String email, String code, String newPassword);
+  /// Sets a new password for the signed-in person (after opening the reset link).
+  Future<Account> updatePassword(String newPassword);
+  /// Fires when the person opened a reset link and must choose a new password.
+  Stream<void> get recovery;
 }
+
+/// Shared by every account system so the rule is the same everywhere.
+String? passwordProblem(String pw) => pw.length < 8 ? 'Use at least 8 characters for the password.' : null;
 
 /// Local accounts for the MVP: salted, stretched password hashes in an on-device Hive box.
 /// Replace with a real identity provider (Google/GitHub OAuth) when there is a backend.
@@ -74,4 +87,15 @@ class Auth implements AuthApi {
   }
 
   Future<void> signOut() => _box.delete('session');
+
+  @override
+  bool get canReset => false;
+  @override
+  Future<void> sendReset(String email) async => throw 'Accounts on this device have no email, so a password cannot be reset.';
+  @override
+  Future<Account> resetWithCode(String email, String code, String newPassword) async => throw 'Accounts on this device have no email, so a password cannot be reset.';
+  @override
+  Future<Account> updatePassword(String newPassword) async => throw 'Accounts on this device have no email, so a password cannot be reset.';
+  @override
+  Stream<void> get recovery => const Stream.empty();
 }
