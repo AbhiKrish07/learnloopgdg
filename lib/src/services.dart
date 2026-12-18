@@ -489,7 +489,7 @@ class Coach {
       'Most pages are fine, so the normal answer is an empty list. Only report a mistake you are certain of; unfinished work, style and anything debatable are NOT mistakes. Give "confidence" from 0 to 1. Never give the corrected answer: say what to look at. '
       'Each flag: "line" (the numbered typed line, or 0 if it is only in the handwriting image), "quote" (the exact wrong text), "message" (one or two short sentences), '
       '"pattern" (a short reusable label of the slip, e.g. "Adds rates instead of chaining them"), "concept" (short name), "y" (for handwriting only: vertical position 0-1100 on a 800x1100 page). '
-      '${profile.isEmpty ? '' : 'The <history> block is what this student has shown before. If a slip on this page repeats one listed there, reuse that exact pattern label and say in the message that it has come up before. History is context only: it never lowers the bar for certainty and never makes correct work a mistake. '}'
+      '${profile.isEmpty ? '' : 'The <history> block is what this student has shown before. If a slip on this page repeats one listed there, reuse that exact pattern label and say in the message that it has come up before. A different kind of mistake must get its own new pattern label, even if it looks a little similar. History is context only: it never lowers the bar for certainty and never makes correct work a mistake. '}'
       'Schema: {"flags":[{"line":0,"quote":"","message":"","pattern":"","concept":"","y":0,"confidence":0.9}]}',
       '${profile.isEmpty ? '' : '<history>\n$profile\n</history>\n'}<notes>\n${numbered.isEmpty ? '(no typed text)' : numbered}\n</notes>${imagePng != null ? '\nThe image is the handwritten ink on the same page.' : ''}',
       imagePng: imagePng,

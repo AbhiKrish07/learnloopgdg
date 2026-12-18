@@ -5,7 +5,7 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 const CAP = Number(Deno.env.get("DAILY_CAP") ?? "300");
 const MODELS: Record<string, string> = {
   main: Deno.env.get("GEMINI_MODEL") ?? "gemini-2.5-flash",
-  light: Deno.env.get("GEMINI_LIGHT_MODEL") ?? "gemini-2.5-flash-lite",
+  light: Deno.env.get("GEMINI_LIGHT_MODEL") ?? "gemini-flash-lite-latest",
 };
 const MAX_BODY = 1_500_000; // characters, enough for a page image and a dozen passages
 const MAX_PDF_BODY = 20_000_000; // base64 characters, about 14 MB of PDF

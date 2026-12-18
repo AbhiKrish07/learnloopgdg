@@ -223,7 +223,7 @@ class AiConfig {
   String get modelName => const String.fromEnvironment('GEMINI_MODEL', defaultValue: 'gemini-2.5-flash');
   String get visionName => modelName;
   /// A cheaper, faster model for the frequent jobs (page checks, hints, cards, formatting).
-  String get lightName => const String.fromEnvironment('GEMINI_LIGHT_MODEL', defaultValue: 'gemini-2.5-flash-lite');
+  String get lightName => const String.fromEnvironment('GEMINI_LIGHT_MODEL', defaultValue: 'gemini-flash-lite-latest');
   /// Ready with a personal key, or when the server proxy is available and someone is signed in.
   bool get ready => cleanKey.isNotEmpty || (cloudReady?.call() ?? false);
   static bool Function()? cloudReady;
