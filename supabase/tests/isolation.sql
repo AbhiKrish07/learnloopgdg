@@ -129,6 +129,51 @@ begin
   if public.get_shared_notebook(share_id) is null then raise exception 'ISOLATION FAILED: anon cannot open a share by exact id'; end if;
   checks := checks + 1;
 
+  ---------------------------------------------------------------- crash reports: write-only, own rows only, capped per day
+  reset role;
+  perform set_config('request.jwt.claims', json_build_object('sub', b, 'role', 'authenticated')::text, true);
+  perform set_config('request.jwt.claim.sub', b::text, true);
+  set local role authenticated;
+  insert into public.error_reports(kind, message) values ('zone', 'B crashed');
+  checks := checks + 1;
+  begin
+    insert into public.error_reports(user_id, kind, message) values (a, 'zone', 'planted on A');
+    raise exception 'ISOLATION FAILED: B added a report as A';
+  exception when insufficient_privilege then checks := checks + 1;
+  end;
+  select count(*) into n from public.error_reports;
+  if n <> 0 then raise exception 'ISOLATION FAILED: a user can read % error report(s)', n; end if;
+  checks := checks + 1;
+  update public.error_reports set message = 'edited';
+  get diagnostics n = row_count;
+  if n <> 0 then raise exception 'ISOLATION FAILED: a user edited error reports'; end if;
+  delete from public.error_reports;
+  get diagnostics n = row_count;
+  if n <> 0 then raise exception 'ISOLATION FAILED: a user deleted error reports'; end if;
+  checks := checks + 1;
+  begin
+    insert into public.error_reports(kind, message) values ('zone', repeat('x', 601));
+    raise exception 'ISOLATION FAILED: an oversized report was accepted';
+  exception when check_violation then checks := checks + 1;
+  end;
+  for i in 1..99 loop insert into public.error_reports(kind, message) values ('zone', 'spam ' || i); end loop;
+  begin
+    insert into public.error_reports(kind, message) values ('zone', 'one too many');
+    raise exception 'ISOLATION FAILED: the daily limit on error reports did not apply';
+  exception when sqlstate 'P0001' then
+    if sqlerrm not like 'Too many error reports%' then raise; end if;
+    checks := checks + 1;
+  end;
+  reset role;
+  perform set_config('request.jwt.claims', '', true);
+  perform set_config('request.jwt.claim.sub', '', true);
+  set local role anon;
+  begin
+    insert into public.error_reports(user_id, kind, message) values (a, 'zone', 'anonymous');
+    raise exception 'ISOLATION FAILED: anon added an error report';
+  exception when insufficient_privilege then checks := checks + 1;
+  end;
+
   reset role;
   -- Roll everything back so the test leaves no users or rows behind.
   raise exception 'ISOLATION OK (all % checks passed, rolled back)', checks;

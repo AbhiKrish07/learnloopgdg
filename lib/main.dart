@@ -7,6 +7,7 @@ import 'src/auth.dart';
 import 'src/cloud.dart';
 import 'src/models.dart';
 import 'src/errors.dart';
+import 'src/reporting.dart';
 import 'src/audio.dart';
 import 'src/legal.dart';
 import 'src/home.dart';
@@ -38,14 +39,17 @@ class _LearnLoopAppState extends State<LearnLoopApp> {
   late final AuthApi auth = localOnly ? Auth(widget.box) : CloudAuth();
   Store? store;
   final nav = GlobalKey<NavigatorState>();
+  late final ErrorReporter reporter = ErrorReporter(sink: sendErrorReports, enabled: () => store?.reports ?? true, signedIn: () => !localOnly && auth.current != null);
   StreamSubscription<void>? _recovery;
 
   @override
-  void dispose() { _recovery?.cancel(); super.dispose(); }
+  void dispose() { _recovery?.cancel(); reporter.dispose(); ErrorLog.onRecorded = null; super.dispose(); }
 
   @override
   void initState() {
     super.initState();
+    ErrorLog.onRecorded = reporter.schedule;
+    reporter.schedule(const Duration(seconds: 20)); // errors left over from an earlier run
     // Opening the reset link in the email signs the person in; make them choose a new password before anything else.
     _recovery = auth.recovery.listen((_) {
       nav.currentState?.push(MaterialPageRoute<void>(builder: (_) => NewPassword(auth, (a) { if (store == null) _in(a); })));
@@ -58,6 +62,7 @@ class _LearnLoopAppState extends State<LearnLoopApp> {
   Store _make(Account a) {
     final s = Store(widget.prefs, widget.box, a.id, cloud: !localOnly);
     s.sync();
+    reporter.schedule(const Duration(seconds: 20));
     return s;
   }
 

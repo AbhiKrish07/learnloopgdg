@@ -48,4 +48,14 @@ Your reset code: {{ .Token }}
 Then test once: Sign in screen, "Forgot your password?", enter your email, use the code and a new password. The link needs a redirect address that opens the app (the web address on web); until you set one, use the code.
 
 ## Database isolation test
-`supabase/tests/isolation.sql` checks, as two throwaway users, that neither can read, change or delete the other's notebooks, shares or AI usage, and that signed-out visitors see nothing. It rolls itself back. A pass ends with the message "ISOLATION OK (all 18 checks passed, rolled back)". Re-run it after any change to the database policies.
+`supabase/tests/isolation.sql` checks, as two throwaway users, that neither can read, change or delete the other's notebooks, shares or AI usage, and that signed-out visitors see nothing. It rolls itself back. A pass ends with the message "ISOLATION OK (all 25 checks passed, rolled back)". Re-run it after any change to the database policies.
+
+## Seeing crash reports from testers
+Signed-in testers' apps send an error report when something breaks (they can turn this off in Settings, Send crash reports). Reports hold an error message, a few lines of technical detail, the app version and the device type, with keys, emails and tokens removed. They cannot be read from the app by anyone, only by you: open Supabase, Table Editor, `error_reports`, or run:
+
+```sql
+select created_at, platform, app_version, kind, count, message
+from public.error_reports order by created_at desc limit 50;
+```
+
+A user can add at most 100 reports a day. When you build a release, pass `--dart-define=APP_VERSION=1.0.0+2` so reports show which build broke.

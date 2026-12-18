@@ -23,6 +23,7 @@ class Store extends ChangeNotifier {
     Ai.onCall = _countCall;
     palm = _p.getBool('palm') ?? false;
     consent = _p.getBool('consent') ?? false;
+    reports = _p.getBool('reports') ?? true; // beta: crash reports are on unless the person turns them off in Settings
     for (final a in agentNames) { agents[a] = _p.getBool('agent_$a') ?? a != 'Recall'; }
     try { _apply(jsonDecode(_db.get('data:$userId') ?? '{}') as Map); } catch (_) {}
   }
@@ -47,7 +48,7 @@ class Store extends ChangeNotifier {
   late AiConfig cfg;
   late int nudge; // 0 quiet, 1 normal, 2 eager
   late int dailyCap; // AI requests allowed per day, to keep usage and cost predictable
-  late bool palm, consent;
+  late bool palm, consent, reports;
   final Map<String, bool> agents = {};
   List<Notebook> notebooks = [];
   List<Evidence> evidence = [];
@@ -85,6 +86,7 @@ class Store extends ChangeNotifier {
     if (k == 'nudge') { nudge = v as int; await _p.setInt(k, v); }
     if (k == 'palm') { palm = v as bool; await _p.setBool(k, v); }
     if (k == 'onboarded') { await _p.setBool('onboarded:$userId', v as bool); }
+    if (k == 'reports') { reports = v as bool; await _p.setBool(k, v); }
     if (k == 'consent') { consent = v as bool; await _p.setBool(k, v); }
     if (k.startsWith('agent_')) { agents[k.substring(6)] = v as bool; await _p.setBool(k, v); }
     notifyListeners();

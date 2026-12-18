@@ -21,6 +21,11 @@ Future<void> initCloud() async {
   Ai.token = () async => _db.auth.currentSession?.accessToken;
 }
 
+/// Where crash reports go. Adds rows for the signed-in person; the database refuses anything else.
+Future<void> sendErrorReports(List<Map<String, dynamic>> rows) async {
+  await _db.from('error_reports').insert(rows);
+}
+
 /// Accounts on Supabase Auth, with the same shape as the local [Auth].
 class CloudAuth implements AuthApi {
   Account _from(User u) => Account(u.id, u.email ?? '', (u.userMetadata?['name'] as String?) ?? (u.email ?? '').split('@').first);

@@ -77,3 +77,6 @@ Online accounts can reset a password from the sign-in screen (email code or link
 
 ## Word, text and Markdown files
 Studio (Upload) and Files (Add file) accept `.docx`, `.txt`, `.md` and `.markdown` as well as PDFs. Text and Markdown can be up to 5 MB, Word files up to 10 MB. Word files are read on this device: paragraphs, headings, lists and table cells; images, comments and tracked deletions are skipped, and old `.doc` or password-protected files are refused with a message. Markdown keeps its words and loses its markup; the title comes from the first heading. The text is cut into numbered sections that are searched and cited like PDF pages ("section 3"). Adding the same content twice to one notebook is refused.
+
+## Crash reports
+When the app breaks, signed-in users send an anonymous report to the `error_reports` table (message, a few stack lines, app version, device type; secrets and emails are scrubbed first). It is on by default for the beta and can be turned off in Settings. Reports are write-only for users and capped at 100 a day each. See BETA_CHECKLIST.md for how to read them.

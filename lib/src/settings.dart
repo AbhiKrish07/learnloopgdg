@@ -121,6 +121,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 NbCard(shadow: false, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   const Lb('Writing and privacy'),
                   _toggle('Palm rejection', 'Ignore finger touches while drawing so only a stylus or mouse writes.', s.palm, (v) async { await s.setPref('palm', v); setState(() {}); }),
+                  if (s.cloud) _toggle('Send crash reports', 'Sends an error message and a few lines of technical detail, with your app version and device type, when the app breaks. Never your notes, PDFs, keys or email.', s.reports, (v) async { await s.setPref('reports', v); setState(() {}); }),
                   _toggle('Allow AI to read my work', 'Sends page text, PDF passages and handwriting images to Google Gemini when you use AI features.', s.consent, (v) async { await s.setPref('consent', v); setState(() {}); }),
                 ])),
                 const SizedBox(height: 18),
