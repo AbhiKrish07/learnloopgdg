@@ -6,8 +6,8 @@
 // count a habit as recurring; (2) false flags on correct pages, which history must NOT increase.
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:learnloop/src/models.dart';
-import 'package:learnloop/src/services.dart';
+import 'package:wrenote/src/models.dart';
+import 'package:wrenote/src/services.dart';
 import 'eval_pages.dart';
 
 const label = 'Forgets the inner derivative';

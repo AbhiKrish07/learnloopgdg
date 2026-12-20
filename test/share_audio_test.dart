@@ -1,9 +1,9 @@
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:learnloop/src/audio.dart';
-import 'package:learnloop/src/models.dart';
-import 'package:learnloop/src/share.dart';
+import 'package:wrenote/src/audio.dart';
+import 'package:wrenote/src/models.dart';
+import 'package:wrenote/src/share.dart';
 
 void main() {
   test('WAV wrapper writes a valid header and the right length', () {

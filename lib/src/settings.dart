@@ -59,7 +59,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   if (s.cloud) ...[
                     const Lb('AI'),
                     const SizedBox(height: 8),
-                    const Text('AI features run through LearnLoop\'s server. You do not need an API key.', style: TextStyle(height: 1.4)),
+                    const Text('AI features run through Wrenote\'s server. You do not need an API key.', style: TextStyle(height: 1.4)),
                     const SizedBox(height: 16),
                     const Lb('Sync'),
                     const SizedBox(height: 6),

@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:learnloop/src/models.dart';
-import 'package:learnloop/src/store.dart';
-import 'package:learnloop/src/studio.dart';
+import 'package:wrenote/src/models.dart';
+import 'package:wrenote/src/store.dart';
+import 'package:wrenote/src/studio.dart';
 
 void main() {
   testWidgets('an open feed or quiz can always be closed: pinned back button, close button, and the system back gesture', (t) async {

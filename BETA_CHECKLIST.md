@@ -34,7 +34,7 @@ The `ai` Edge Function is deployed, but the Gemini key it uses is a Supabase sec
 - Apple Pencil on a real iPad: pressure, palm rejection, ruler, lasso.
 
 ## Getting it to testers
-- iOS (TestFlight): needs an Apple Developer account. Open `ios/Runner.xcworkspace` in Xcode, pick your Team under Signing, bundle id is `app.learnloop.learnloop` (change it if taken), then `flutter build ipa` and upload with Transporter, or Product, Archive, Distribute. Add testers under TestFlight in App Store Connect.
+- iOS (TestFlight): needs an Apple Developer account. Open `ios/Runner.xcworkspace` in Xcode, pick your Team under Signing, bundle id is `app.wrenote.wrenote` (change it if taken), then `flutter build ipa` and upload with Transporter, or Product, Archive, Distribute. Add testers under TestFlight in App Store Connect.
 - Web: `flutter build web --release` and host the `build/web` folder.
 - Tell testers: notebooks live on the device and sync when signed in; recordings stay on one device; sharing is a read-only copy; early builds can lose data.
 

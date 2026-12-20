@@ -3,8 +3,8 @@
 // The key is read from the environment only; it is never printed.
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:learnloop/src/models.dart';
-import 'package:learnloop/src/services.dart';
+import 'package:wrenote/src/models.dart';
+import 'package:wrenote/src/services.dart';
 
 void main() {
   final key = Platform.environment['GEMINI_API_KEY'] ?? '';

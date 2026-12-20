@@ -24,20 +24,20 @@ Future<void> main() async {
   final prefs = await SharedPreferences.getInstance();
   loadPet(prefs);
   if (!localOnly) await initCloud();
-  runZonedGuarded(() => runApp(LearnLoopApp(prefs, box)), (e, st) => ErrorLog.record('zone', '$e', st));
+  runZonedGuarded(() => runApp(WrenoteApp(prefs, box)), (e, st) => ErrorLog.record('zone', '$e', st));
 }
 
-class LearnLoopApp extends StatefulWidget {
-  const LearnLoopApp(this.prefs, this.box, {super.key, this.local = localOnly});
+class WrenoteApp extends StatefulWidget {
+  const WrenoteApp(this.prefs, this.box, {super.key, this.local = localOnly});
   /// Local-only mode: accounts and notebooks stay on this device, nothing goes online. Tests set it to run the app offline.
   final bool local;
   final SharedPreferences prefs;
   final Box<String> box;
   @override
-  State<LearnLoopApp> createState() => _LearnLoopAppState();
+  State<WrenoteApp> createState() => _WrenoteAppState();
 }
 
-class _LearnLoopAppState extends State<LearnLoopApp> {
+class _WrenoteAppState extends State<WrenoteApp> {
   late final AuthApi auth = widget.local ? Auth(widget.box) : CloudAuth();
   Store? store;
   final nav = GlobalKey<NavigatorState>();
@@ -78,7 +78,7 @@ class _LearnLoopAppState extends State<LearnLoopApp> {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-        title: 'LearnLoop',
+        title: 'Wrenote',
         navigatorKey: nav,
         debugShowCheckedModeBanner: false,
         theme: buildTheme(),

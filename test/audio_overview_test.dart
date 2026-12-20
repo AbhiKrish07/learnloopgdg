@@ -6,10 +6,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:learnloop/src/audio.dart';
-import 'package:learnloop/src/docview.dart';
-import 'package:learnloop/src/models.dart';
-import 'package:learnloop/src/services.dart';
+import 'package:wrenote/src/audio.dart';
+import 'package:wrenote/src/docview.dart';
+import 'package:wrenote/src/models.dart';
+import 'package:wrenote/src/services.dart';
 
 Notebook nb() => Notebook(id: 'n', title: 'Calc', sources: [
       Paper(id: 'a', title: 'Chain rule primer', kind: 'note', abstract: 'The derivative of f of g of x is f prime of g of x times g prime of x.', year: 2020),

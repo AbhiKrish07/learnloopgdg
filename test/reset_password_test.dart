@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
-import 'package:learnloop/src/auth.dart';
-import 'package:learnloop/src/signin.dart';
+import 'package:wrenote/src/auth.dart';
+import 'package:wrenote/src/signin.dart';
 
 /// An online-style account system that remembers what it was asked.
 class FakeCloud implements AuthApi {

@@ -1,4 +1,4 @@
-# LearnLoop (Flutter)
+# Wrenote (Flutter)
 
 A notebook that reads what you write and the PDFs you add, then answers with citations, compares sources, flags slips and tracks a concept path. Everything runs on your device: no server, no database to host.
 

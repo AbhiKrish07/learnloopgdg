@@ -3,8 +3,8 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:learnloop/src/models.dart';
-import 'package:learnloop/src/services.dart';
+import 'package:wrenote/src/models.dart';
+import 'package:wrenote/src/services.dart';
 import 'package:syncfusion_flutter_pdf/pdf.dart';
 
 void main() {

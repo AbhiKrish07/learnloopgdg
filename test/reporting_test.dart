@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
-import 'package:learnloop/src/errors.dart';
-import 'package:learnloop/src/reporting.dart';
+import 'package:wrenote/src/errors.dart';
+import 'package:wrenote/src/reporting.dart';
 
 void main() {
   test('scrub removes keys, tokens, emails, addresses with secrets and user folders', () {

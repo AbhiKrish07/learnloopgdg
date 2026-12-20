@@ -34,7 +34,7 @@ class _SignInState extends State<SignIn> {
             padding: const EdgeInsets.all(24),
             child: Centered(max: 460, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               const SizedBox(height: 30),
-              Text('LearnLoop', style: h1(40)),
+              Text('Wrenote', style: h1(40)),
               const SizedBox(height: 8),
               Text(create ? 'Create your account' : 'Welcome back', style: serif(30)),
               const SizedBox(height: 22),

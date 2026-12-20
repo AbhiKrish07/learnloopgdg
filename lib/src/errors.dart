@@ -48,7 +48,7 @@ class ErrorLog {
 
   /// Plain text a tester can paste into a message.
   static String report({required String app, required int notebooks, required int callsToday}) {
-    final b = StringBuffer('LearnLoop report\n$app · ${kIsWeb ? 'web' : defaultTargetPlatform.name} · $notebooks notebooks · $callsToday AI calls today\n');
+    final b = StringBuffer('Wrenote report\n$app · ${kIsWeb ? 'web' : defaultTargetPlatform.name} · $notebooks notebooks · $callsToday AI calls today\n');
     final e = entries;
     b.writeln('${e.length} recorded errors\n');
     for (final x in e.reversed.take(15)) { b.writeln('${x['at']} [${x['where']}] ${x['msg']}\n${x['stack']}\n'); }

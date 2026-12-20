@@ -1,9 +1,9 @@
 import 'dart:convert';
 import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:learnloop/src/services.dart';
-import 'package:learnloop/src/models.dart';
-import 'package:learnloop/src/text_import.dart';
+import 'package:wrenote/src/services.dart';
+import 'package:wrenote/src/models.dart';
+import 'package:wrenote/src/text_import.dart';
 
 /// A minimal but real .docx: a zip holding word/document.xml.
 List<int> docx(String bodyXml, {bool withDocument = true}) {

@@ -3,8 +3,8 @@
 // Targets from BETA_PLAN.md: at most 1 false flag on the 15 correct pages and at least 10 of the 15 slips caught.
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:learnloop/src/models.dart';
-import 'package:learnloop/src/services.dart';
+import 'package:wrenote/src/models.dart';
+import 'package:wrenote/src/services.dart';
 import 'eval_pages.dart';
 
 /// Free-tier keys allow only a few requests a minute: pace the calls and retry when the service is busy.

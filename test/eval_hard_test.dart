@@ -3,8 +3,8 @@
 // Targets from BETA_PLAN.md: hard set: at most 1 false flag on 20 correct pages and at least 7 of 10 subtle slips caught.
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:learnloop/src/models.dart';
-import 'package:learnloop/src/services.dart';
+import 'package:wrenote/src/models.dart';
+import 'package:wrenote/src/services.dart';
 import 'eval_hard_pages.dart';
 import 'eval_pages.dart';
 

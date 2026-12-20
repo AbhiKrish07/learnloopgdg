@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'theme.dart';
 
 const privacyPoints = [
-  ('What is sent to Google', 'When you use an AI feature, LearnLoop sends the text of the page you are on, the passages of your sources and PDFs that match your question, a one-line summary of slips you made before on that topic (so the Coach can spot repeats), the script of an audio overview you ask for (Google turns it into speech), and, for handwriting checks, an image of your page, to Google\'s Gemini service. Nothing is sent until you allow it, and only when you use a feature or the page checker is on.'),
+  ('What is sent to Google', 'When you use an AI feature, Wrenote sends the text of the page you are on, the passages of your sources and PDFs that match your question, a one-line summary of slips you made before on that topic (so the Coach can spot repeats), the script of an audio overview you ask for (Google turns it into speech), and, for handwriting checks, an image of your page, to Google\'s Gemini service. Nothing is sent until you allow it, and only when you use a feature or the page checker is on.'),
   ('What Google does with it', 'Google processes it under its own terms for the Gemini API. Do not send confidential, unpublished or personal information you are not allowed to share. Check Google\'s current terms on data use for your key type.'),
-  ('What is stored where', 'With an account, your notebooks, ink, text sources, progress and settings are saved on this device and synced to your LearnLoop account, so you can sign in elsewhere; other users cannot read them. The text of PDF and other file sources, and any PDF pages you bring into a notebook as pages, are part of the notebook and sync with it. Voice recordings and audio overviews stay on this device. A notebook you share is a copy anyone with its code can open. Without an account, everything stays on this device only. Deleting the app or clearing browser data removes the device copy.'),
+  ('What is stored where', 'With an account, your notebooks, ink, text sources, progress and settings are saved on this device and synced to your Wrenote account, so you can sign in elsewhere; other users cannot read them. The text of PDF and other file sources, and any PDF pages you bring into a notebook as pages, are part of the notebook and sync with it. Voice recordings and audio overviews stay on this device. A notebook you share is a copy anyone with its code can open. Without an account, everything stays on this device only. Deleting the app or clearing browser data removes the device copy.'),
   ('What we collect', 'Your email and name for the account, the notebook data above, and a count of AI requests per day for the daily limit. There is no advertising or analytics tracking. If the app breaks it can send a crash report: an error message, a few lines of technical detail, your app version and device type, never your notes, PDFs, keys or email. Turn this off in Settings, Send crash reports.'),
   ('Using it responsibly', 'AI can be wrong. Mistake flags, answers, quizzes and courses are study aids, not authority: check important claims against your sources. Citations only show where text came from, not that it is correct.'),
   ('Your control', 'Turn AI access off in Settings at any time, set a daily limit on AI requests, or delete all notebooks.'),
@@ -50,7 +50,7 @@ class _WelcomeState extends State<Welcome> {
     return Scaffold(
       backgroundColor: C.bg,
       body: SafeArea(child: Centered(max: 560, child: Padding(padding: const EdgeInsets.all(28), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('LearnLoop', style: h1(34)),
+        Text('Wrenote', style: h1(34)),
         const Spacer(),
         if (!last) ...[
           Icon(steps[step].$1, size: 64),

@@ -1,4 +1,4 @@
-# LearnLoop backend (Supabase)
+# Wrenote backend (Supabase)
 
 Project: `learnloop` (`ysxsxwpncyylmumllmwm`, ap-southeast-1).
 

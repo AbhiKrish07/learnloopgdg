@@ -6,12 +6,12 @@
 // Three arms see identical pages:
 //   cold         no history (a stateless chatbot)
 //   chat-memory  a vague one-line memory, the kind a general chatbot keeps ("struggles with sign errors")
-//   learner      LearnLoop's structured profile: exact habit label, count, fixed or not, level, retests
+//   learner      Wrenote's structured profile: exact habit label, count, fixed or not, level, retests
 //   GEMINI_API_KEY=your_key flutter test test/headtohead2_test.dart   (about 6 minutes on a free key)
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:learnloop/src/models.dart';
-import 'package:learnloop/src/services.dart';
+import 'package:wrenote/src/models.dart';
+import 'package:wrenote/src/services.dart';
 
 const habit = 'Drops the minus sign when moving a term across the equals sign';
 const arms = {

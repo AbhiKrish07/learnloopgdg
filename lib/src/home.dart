@@ -67,7 +67,7 @@ class _HomeScreenState extends State<HomeScreen> {
           width: 220, padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(color: dk ? darkPanel : C.panel, border: Border(right: BorderSide(color: dk ? darkLine : C.line, width: 1))),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('LearnLoop', style: h1(26).copyWith(color: fg)),
+            Text('Wrenote', style: h1(26).copyWith(color: fg)),
             const SizedBox(height: 22),
             for (var i = 0; i < nav.length; i++) Padding(padding: const EdgeInsets.only(bottom: 8), child: NbRow(color: ix == i ? C.accent : (dk ? darkPanel : C.panel), border: dk ? darkLine : C.line, onTap: () => setState(() => ix = i), child: Row(children: [Icon(nav[i].$2, size: 20, color: ix == i ? C.ink : fg), const SizedBox(width: 10), Text(nav[i].$1, style: TextStyle(fontWeight: FontWeight.w700, color: ix == i ? C.ink : fg))]))),
             const Spacer(),

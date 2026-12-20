@@ -9,10 +9,10 @@ import 'package:hive_ce/hive.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:learnloop/main.dart';
-import 'package:learnloop/src/notebook.dart';
-import 'package:learnloop/src/path.dart';
-import 'package:learnloop/src/services.dart';
+import 'package:wrenote/main.dart';
+import 'package:wrenote/src/notebook.dart';
+import 'package:wrenote/src/path.dart';
+import 'package:wrenote/src/services.dart';
 
 final aiCalls = <String>[];
 
@@ -74,7 +74,7 @@ void main() {
 
     Future<void> launch() async {
       await t.pumpWidget(const SizedBox());
-      await t.pumpWidget(LearnLoopApp(prefs, box, local: true, key: UniqueKey()));
+      await t.pumpWidget(WrenoteApp(prefs, box, local: true, key: UniqueKey()));
       await settle(t);
     }
 

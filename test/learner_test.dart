@@ -5,9 +5,9 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:hive_ce/hive.dart';
-import 'package:learnloop/src/models.dart';
-import 'package:learnloop/src/services.dart';
-import 'package:learnloop/src/store.dart';
+import 'package:wrenote/src/models.dart';
+import 'package:wrenote/src/services.dart';
+import 'package:wrenote/src/store.dart';
 
 Future<Store> store() async {
   SharedPreferences.setMockInitialValues({});

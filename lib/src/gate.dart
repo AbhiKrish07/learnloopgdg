@@ -23,7 +23,7 @@ Future<bool> aiReady(BuildContext context, Store store, {bool ask = true}) async
   final ok = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: Text('Let LearnLoop read your work?', style: serif(24)),
+      title: Text('Let Wrenote read your work?', style: serif(24)),
       content: Text('To check your notes, answer questions and build study material, the text of your pages and sources, and images of your handwriting, are sent to Google Gemini. '
           'Do not allow this for confidential or unpublished work. You can turn it off in Settings.'),
       actions: [

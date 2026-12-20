@@ -1,8 +1,8 @@
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
-import 'package:learnloop/src/auth.dart';
-import 'package:learnloop/src/store.dart';
+import 'package:wrenote/src/auth.dart';
+import 'package:wrenote/src/store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {

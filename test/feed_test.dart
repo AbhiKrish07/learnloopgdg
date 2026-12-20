@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:learnloop/src/docview.dart';
-import 'package:learnloop/src/services.dart';
+import 'package:wrenote/src/docview.dart';
+import 'package:wrenote/src/services.dart';
 
 Widget host(Widget c) => MaterialApp(home: Scaffold(body: SingleChildScrollView(padding: const EdgeInsets.all(16), child: c)));
 

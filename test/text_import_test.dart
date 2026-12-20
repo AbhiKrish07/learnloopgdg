@@ -1,9 +1,9 @@
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:learnloop/src/models.dart';
-import 'package:learnloop/src/services.dart';
-import 'package:learnloop/src/text_import.dart';
+import 'package:wrenote/src/models.dart';
+import 'package:wrenote/src/services.dart';
+import 'package:wrenote/src/text_import.dart';
 
 List<int> u(String s) => utf8.encode(s);
 final lorem = List.generate(40, (i) => 'Sentence number $i explains the chain rule in a little more detail for the reader.').join(' ');

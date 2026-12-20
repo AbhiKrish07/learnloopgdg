@@ -42,7 +42,7 @@ class _PathViewState extends State<PathView> {
         child: Centered(max: 640, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('Course maker', style: h1(38)),
           const SizedBox(height: 6),
-          const Text('Type any title. LearnLoop writes the units, lessons and questions for you.', style: TextStyle(color: C.mute, height: 1.4)),
+          const Text('Type any title. Wrenote writes the units, lessons and questions for you.', style: TextStyle(color: C.mute, height: 1.4)),
           const SizedBox(height: 20),
           NbCard(shadow: false, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             const Lb('Course title'),

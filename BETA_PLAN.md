@@ -1,4 +1,4 @@
-# LearnLoop beta plan
+# Wrenote beta plan
 
 Goal: find out whether students trust the Coach and come back to the notebook, using 10 to 20 testers for 2 to 3 weeks.
 

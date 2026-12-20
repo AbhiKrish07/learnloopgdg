@@ -767,7 +767,7 @@ class _RecordingsSheetState extends State<_RecordingsSheet> {
     final r = VoiceRecorder();
     bool ok;
     try { ok = await r.start(); } catch (_) { ok = false; }
-    if (!ok) { await r.dispose(); if (mounted) toast(context, 'Microphone not available. Allow microphone access for LearnLoop in your device settings.', error: true); return; }
+    if (!ok) { await r.dispose(); if (mounted) toast(context, 'Microphone not available. Allow microphone access for Wrenote in your device settings.', error: true); return; }
     await player.stop();
     setState(() { rec = r; secs = 0; playing = null; });
     tick = Timer.periodic(const Duration(seconds: 1), (_) {

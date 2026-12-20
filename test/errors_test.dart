@@ -1,7 +1,7 @@
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
-import 'package:learnloop/src/errors.dart';
+import 'package:wrenote/src/errors.dart';
 
 void main() {
   test('error log keeps recent entries and the report holds no content', () async {

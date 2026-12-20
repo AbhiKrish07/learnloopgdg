@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-/// Tokens from the LearnLoop design canvas (light): cream paper, hard black outlines, clay accent.
+/// Tokens from the Wrenote design canvas (light): cream paper, hard black outlines, clay accent.
 class C {
   static const bg = Color(0xFFF6F0D9); // warm cream
   static const panel = Color(0xFFFFFCF0);
