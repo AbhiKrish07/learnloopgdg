@@ -80,3 +80,6 @@ Studio (Upload) and Files (Add file) accept `.docx`, `.txt`, `.md` and `.markdow
 
 ## Crash reports
 When the app breaks, signed-in users send an anonymous report to the `error_reports` table (message, a few stack lines, app version, device type; secrets and emails are scrubbed first). It is on by default for the beta and can be turned off in Settings. Reports are write-only for users and capped at 100 a day each. See BETA_CHECKLIST.md for how to read them.
+
+## Journey test
+`test/journey_test.dart` drives the real screens in one run, offline against a fake AI service: sign up, consent, notebook, pasted source, flashcards, course, lesson with six questions, progress, restart, sign out, a second account that must see none of the first person's data, a wrong password, and signing back in. It does not cover the online account, the real AI, handwriting, PDF picking or sharing.

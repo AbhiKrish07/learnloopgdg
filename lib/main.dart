@@ -28,7 +28,9 @@ Future<void> main() async {
 }
 
 class LearnLoopApp extends StatefulWidget {
-  const LearnLoopApp(this.prefs, this.box, {super.key});
+  const LearnLoopApp(this.prefs, this.box, {super.key, this.local = localOnly});
+  /// Local-only mode: accounts and notebooks stay on this device, nothing goes online. Tests set it to run the app offline.
+  final bool local;
   final SharedPreferences prefs;
   final Box<String> box;
   @override
@@ -36,10 +38,10 @@ class LearnLoopApp extends StatefulWidget {
 }
 
 class _LearnLoopAppState extends State<LearnLoopApp> {
-  late final AuthApi auth = localOnly ? Auth(widget.box) : CloudAuth();
+  late final AuthApi auth = widget.local ? Auth(widget.box) : CloudAuth();
   Store? store;
   final nav = GlobalKey<NavigatorState>();
-  late final ErrorReporter reporter = ErrorReporter(sink: sendErrorReports, enabled: () => store?.reports ?? true, signedIn: () => !localOnly && auth.current != null);
+  late final ErrorReporter reporter = ErrorReporter(sink: sendErrorReports, enabled: () => store?.reports ?? true, signedIn: () => !widget.local && auth.current != null);
   StreamSubscription<void>? _recovery;
 
   @override
@@ -55,12 +57,12 @@ class _LearnLoopAppState extends State<LearnLoopApp> {
       nav.currentState?.push(MaterialPageRoute<void>(builder: (_) => NewPassword(auth, (a) { if (store == null) _in(a); })));
     });
     final a = auth.current;
-    AiConfig.cloudReady = () => !localOnly && auth.current != null;
+    AiConfig.cloudReady = () => !widget.local && auth.current != null;
     if (a != null) store = _make(a);
   }
 
   Store _make(Account a) {
-    final s = Store(widget.prefs, widget.box, a.id, cloud: !localOnly);
+    final s = Store(widget.prefs, widget.box, a.id, cloud: !widget.local);
     s.sync();
     reporter.schedule(const Duration(seconds: 20));
     return s;

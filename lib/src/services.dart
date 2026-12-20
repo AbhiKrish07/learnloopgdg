@@ -15,7 +15,10 @@ class AiException implements Exception {
 
 /// Gemini through Google's OpenAI-compatible chat endpoint.
 class Ai {
-  Ai(this.cfg, {http.Client? client, this.light = false}) : _http = client ?? http.Client();
+  Ai(this.cfg, {http.Client? client, this.light = false}) : _http = client ?? clientFactory?.call() ?? http.Client();
+
+  /// Tests only: supplies the HTTP client for every Ai the app builds, so a whole journey can run against a fake service.
+  static http.Client Function()? clientFactory;
   final AiConfig cfg;
   final http.Client _http;
   final bool light; // use the cheaper model
