@@ -126,8 +126,12 @@ class DocView extends StatelessWidget {
 }
 
 class FlashView extends StatefulWidget {
-  const FlashView(this.cards, {super.key});
+  const FlashView(this.cards, {super.key, this.onReview, this.isDue, this.onStory});
   final List cards;
+  /// Called when the learner says whether they knew a card; index of the card and the answer. Drives spaced repetition.
+  final void Function(int index, bool knewIt)? onReview;
+  final bool Function(int index)? isDue;
+  final void Function(Map card)? onStory;
   @override
   State<FlashView> createState() => _FlashViewState();
 }
@@ -135,6 +139,10 @@ class FlashView extends StatefulWidget {
 class _FlashViewState extends State<FlashView> {
   int i = 0;
   bool back = false;
+  void _rate(bool knew) {
+    widget.onReview!(i, knew);
+    setState(() { if (i < widget.cards.length - 1) i++; back = false; });
+  }
   @override
   Widget build(BuildContext context) {
     final c = widget.cards[i] as Map;
@@ -151,7 +159,19 @@ class _FlashViewState extends State<FlashView> {
           ]),
         ),
       ),
-      const SizedBox(height: 22),
+      const SizedBox(height: 14),
+      if (widget.isDue != null) Text(widget.isDue!(i) ? 'Due for review' : 'Not due yet. Come back later.', style: const TextStyle(color: C.mute, fontSize: 12)),
+      if (back && widget.onReview != null)
+        Padding(
+          padding: const EdgeInsets.only(top: 10),
+          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            NbBtn('Missed it', primary: false, small: true, onTap: () => _rate(false)),
+            const SizedBox(width: 12),
+            NbBtn('Knew it', small: true, onTap: () => _rate(true)),
+          ]),
+        ),
+      if (widget.onStory != null) TextButton(onPressed: () => widget.onStory!(c), child: const Text('Make a Story card')),
+      const SizedBox(height: 10),
       Row(mainAxisAlignment: MainAxisAlignment.center, children: [
         NbBtn('Back', primary: false, onTap: i == 0 ? null : () => setState(() { i--; back = false; })),
         Padding(padding: const EdgeInsets.symmetric(horizontal: 20), child: Text('${i + 1} / ${widget.cards.length}', style: const TextStyle(fontWeight: FontWeight.w700))),
@@ -234,11 +254,11 @@ class MindView extends StatelessWidget {
       ]);
 }
 
-Widget artifactBody(Artifact a, {void Function(int, int)? onScore, Future<void> Function()? onMakeAudio, WavPlayer? player}) {
+Widget artifactBody(Artifact a, {void Function(int, int)? onScore, Future<void> Function()? onMakeAudio, WavPlayer? player, void Function(int, bool)? onReview, bool Function(int)? isDue, void Function(Map)? onStory}) {
   switch (a.kind) {
     case 'audio': return AudioView(a, onMake: onMakeAudio, player: player);
     case 'feed': return FeedView(a.data['cards'] as List, onScore: onScore);
-    case 'flashcards': return FlashView(a.data['cards'] as List);
+    case 'flashcards': return FlashView(a.data['cards'] as List, onReview: onReview, isDue: isDue, onStory: onStory);
     case 'quiz': return QuizView(a.data['questions'] as List, onScore: onScore);
     case 'mindmap': return MindView(a.data);
     case 'sim': return SimCard(Sim.fromJson(a.data), badge: '');

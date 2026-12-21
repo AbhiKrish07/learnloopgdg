@@ -4,6 +4,11 @@ import 'package:flutter/foundation.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'models.dart';
+import 'progress.dart';
+import 'trash.dart';
+import 'policy.dart';
+import 'ontology.dart';
+import 'mastery.dart';
 import 'cloud.dart';
 import 'services.dart' show Ai;
 
@@ -20,6 +25,9 @@ class Store extends ChangeNotifier {
     nudge = _p.getInt('nudge') ?? 1;
     dailyCap = _p.getInt('dailyCap') ?? 150;
     Ai.allowed = () => callsToday < dailyCap;
+    Ai.localUrl = _p.getString('localUrl') ?? '';
+    Ai.localModel = _p.getString('localModel') ?? '';
+    AiConfig.localReady = () => Ai.hasLocal;
     Ai.onCall = _countCall;
     palm = _p.getBool('palm') ?? false;
     consent = _p.getBool('consent') ?? false;
@@ -34,6 +42,8 @@ class Store extends ChangeNotifier {
     evidence = [for (final e in (d['evidence'] as List? ?? [])) Evidence.fromJson(e)];
     course = [for (final c in (d['course'] as List? ?? [])) CourseItem.fromJson(c)];
     courseGoal = d['goal'] ?? '';
+    trash = keepRecent([for (final t in (d['trash'] as List? ?? [])) TrashItem.fromJson(t)]);
+    srs = d['srs'] is Map ? Srs.fromJson(d['srs'] as Map) : Srs();
   }
 
   final SharedPreferences _p;
@@ -54,6 +64,8 @@ class Store extends ChangeNotifier {
   List<Evidence> evidence = [];
   List<CourseItem> course = [];
   String courseGoal = '';
+  Srs srs = Srs();
+  List<TrashItem> trash = [];
   Timer? _t;
 
   Future<void> saveKey(String k) async {
@@ -81,6 +93,14 @@ class Store extends ChangeNotifier {
     notifyListeners();
   }
   Future<void> setCap(int v) async { dailyCap = v; await _p.setInt('dailyCap', v); notifyListeners(); }
+
+  Future<void> setLocalModel(String url, String model) async {
+    await _p.setString('localUrl', url.trim());
+    await _p.setString('localModel', model.trim());
+    Ai.localUrl = url.trim();
+    Ai.localModel = model.trim();
+    notifyListeners();
+  }
 
   Future<void> setPref(String k, Object v) async {
     if (k == 'nudge') { nudge = v as int; await _p.setInt(k, v); }
@@ -150,7 +170,25 @@ class Store extends ChangeNotifier {
     changed();
   }
 
-  void remove(Notebook n) { notebooks.remove(n); changed(); }
+  /// Deleting moves a notebook to the trash for 30 days. Nothing is lost until it is deleted from the trash too.
+  void remove(Notebook n) {
+    if (!notebooks.remove(n)) return;
+    trash.insert(0, TrashItem(n));
+    changed();
+  }
+
+  void restore(TrashItem t) {
+    if (!trash.remove(t)) return;
+    notebooks.insert(0, t.nb);
+    changed();
+  }
+
+  /// Gone for good. Recordings and share code go with it.
+  void deleteForever(TrashItem t) {
+    if (trash.remove(t)) changed();
+  }
+
+  void emptyTrash() { trash.clear(); changed(); }
 
   void log(String kind, String concept, String text) {
     evidence.insert(0, Evidence(kind, concept.isEmpty ? 'General' : concept, text));
@@ -171,6 +209,8 @@ class Store extends ChangeNotifier {
         'evidence': evidence.take(500).map((e) => e.toJson()).toList(),
         'course': course.map((c) => c.toJson()).toList(),
         'goal': courseGoal,
+        'srs': srs.toJson(),
+        'trash': trash.map((t) => t.toJson()).toList(),
       };
 
   Future<void> flush() async {
@@ -244,9 +284,50 @@ class Store extends ChangeNotifier {
   }
 
   int level(String concept) {
+    if (evidence.any((e) => e.concept.toLowerCase() == concept.toLowerCase() && e.kind.startsWith('calib_'))) return derived(concept).level;
     final p = points(concept);
     if (p <= 0) return 0;
     return p >= 6 ? 4 : p >= 3.5 ? 3 : p >= 1.5 ? 2 : 1;
+  }
+
+  /// Mastery of one concept worked out from its evidence with time fading (see mastery.dart).
+  Derived derived(String concept) => deriveMastery([for (final e in evidence) if (e.concept.toLowerCase() == concept.toLowerCase()) e]);
+
+  /// The one thing to do next on a concept, with the reason, from the fixed rules in policy.dart.
+  NextStep nextFor(String concept) {
+    final onto = Ontology.instance;
+    final c = concept.toLowerCase();
+    final mine = [for (final e in evidence) if (e.concept.toLowerCase() == c) e];
+    final d = deriveMastery(mine);
+    final prereq = {for (final p in onto.prerequisitesOf(concept)) p.name: derived(p.name)};
+    final counts = <String, int>{};
+    for (final e in mine) {
+      if (e.kind != 'slip' || e.text.isEmpty) continue;
+      final label = onto.matchMisconception(concept, e.text)?.nice ?? e.text;
+      counts[label] = (counts[label] ?? 0) + 1;
+    }
+    final tests = [for (final e in mine.reversed) if (e.kind == 'retest_pass' || e.kind == 'retest_fail') e.kind == 'retest_pass' ? 'pass' : 'fail'];
+    return nextStep(
+      concept: concept,
+      state: d,
+      prerequisites: prereq,
+      recurringSlips: [for (final e in counts.entries) if (e.value >= 3) e.key],
+      recentOutcomes: tests,
+      practicePasses: mine.where((e) => e.kind == 'retest_pass').length,
+      dependents: [for (final x in onto.dependentsOf(concept)) x.name],
+    );
+  }
+
+  int get xp => xpOf(evidence);
+  int get streak => streakDays(evidence);
+  /// The name printed on Story cards.
+  String get profileName => _p.getString('profileName') ?? '';
+  Future<void> setProfileName(String v) async { await _p.setString('profileName', v.trim()); notifyListeners(); }
+
+  /// A flashcard answered in review: updates its schedule and counts as proof.
+  void reviewCard(String key, String concept, bool knewIt) {
+    srs.review(key, knewIt);
+    if (knewIt) log('card_good', concept, key); else changed();
   }
 
   List<String> get concepts {

@@ -7,6 +7,7 @@ import 'gate.dart';
 import 'models.dart';
 import 'services.dart';
 import 'store.dart';
+import 'story.dart';
 import 'theme.dart';
 
 const _gens = [
@@ -166,7 +167,10 @@ class _StudioViewState extends State<StudioView> {
             IconButton(tooltip: 'Close', onPressed: () => setState(() => open = null), icon: const Icon(Icons.close_rounded)),
           ])),
           Expanded(child: ListView(padding: const EdgeInsets.all(20), children: [
-            Centered(max: 820, child: artifactBody(open!, onScore: (r, t) => s.log(r >= t * .7 ? 'retest_pass' : 'retest_fail', nb.concept, 'Quiz $r/$t'), onMakeAudio: () => _makeAudio(open!))),
+            Centered(max: 820, child: artifactBody(open!, onScore: (r, t) => s.log(r >= t * .7 ? 'retest_pass' : 'retest_fail', nb.concept, 'Quiz $r/$t'), onMakeAudio: () => _makeAudio(open!),
+                onReview: (i, knew) => s.reviewCard('${open!.id}:$i', nb.concept, knew),
+                isDue: (i) => s.srs.isDue('${open!.id}:$i'),
+                onStory: (card) => Navigator.push(context, MaterialPageRoute(builder: (_) => StoryScreen(s, StoryContent(StoryKind.flashcard, '${card['front']}', '${card['back']}')))))),
           ])),
         ]),
       );

@@ -174,6 +174,62 @@ begin
   exception when insufficient_privilege then checks := checks + 1;
   end;
 
+  ---------------------------------------------------------------- share comments and expiry
+  reset role;
+  update public.shared_notebooks set allow_comments = true where id = share_id;
+  -- a comment is refused while comments are off elsewhere, accepted here, from anyone holding the code (anon)
+  set local role anon;
+  if public.add_share_comment(share_id, 'Viewer', 'Nice notes') is not true then raise exception 'ISOLATION FAILED: anon could not comment on a share that allows it'; end if;
+  checks := checks + 1;
+  if public.add_share_comment(gen_random_uuid(), 'Viewer', 'x') is not false then raise exception 'ISOLATION FAILED: commented on a share that does not exist'; end if;
+  checks := checks + 1;
+  if public.add_share_comment(share_id, 'Viewer', repeat('x', 501)) is not false then raise exception 'ISOLATION FAILED: an oversized comment was accepted'; end if;
+  checks := checks + 1;
+  begin
+    select count(*) into n from public.share_comments;
+    if n <> 0 then raise exception 'ISOLATION FAILED: anon can read % comment(s)', n; end if;
+  exception when insufficient_privilege then null;
+  end;
+  checks := checks + 1;
+  begin
+    insert into public.share_comments(share_id, body) values (share_id, 'direct');
+    raise exception 'ISOLATION FAILED: anon inserted a comment directly';
+  exception when insufficient_privilege then checks := checks + 1;
+  end;
+  -- user B (not the owner) cannot read A's comments; the owner A can
+  reset role;
+  perform set_config('request.jwt.claims', json_build_object('sub', b, 'role', 'authenticated')::text, true);
+  perform set_config('request.jwt.claim.sub', b::text, true);
+  set local role authenticated;
+  select count(*) into n from public.share_comments;
+  if n <> 0 then raise exception 'ISOLATION FAILED: B can read % of A''s comment(s)', n; end if;
+  checks := checks + 1;
+  delete from public.share_comments;
+  get diagnostics n = row_count;
+  if n <> 0 then raise exception 'ISOLATION FAILED: B deleted A''s comments'; end if;
+  checks := checks + 1;
+  reset role;
+  perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
+  perform set_config('request.jwt.claim.sub', a::text, true);
+  set local role authenticated;
+  select count(*) into n from public.share_comments;
+  if n <> 1 then raise exception 'ISOLATION FAILED: the owner sees % comment(s), expected 1', n; end if;
+  checks := checks + 1;
+  -- expiry: an expired share opens as nothing and takes no comments
+  reset role;
+  update public.shared_notebooks set expires_at = now() - interval '1 minute' where id = share_id;
+  set local role anon;
+  if public.get_shared_notebook(share_id) is not null then raise exception 'ISOLATION FAILED: an expired share still opened'; end if;
+  checks := checks + 1;
+  if public.add_share_comment(share_id, 'Viewer', 'late') is not false then raise exception 'ISOLATION FAILED: commented on an expired share'; end if;
+  checks := checks + 1;
+  reset role;
+  -- revoking (deleting) the share deletes its comments
+  delete from public.shared_notebooks where id = share_id;
+  select count(*) into n from public.share_comments;
+  if n <> 0 then raise exception 'ISOLATION FAILED: comments outlived their share'; end if;
+  checks := checks + 1;
+
   reset role;
   -- Roll everything back so the test leaves no users or rows behind.
   raise exception 'ISOLATION OK (all % checks passed, rolled back)', checks;

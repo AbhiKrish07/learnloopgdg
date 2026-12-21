@@ -83,3 +83,31 @@ When the app breaks, signed-in users send an anonymous report to the `error_repo
 
 ## Journey test
 `test/journey_test.dart` drives the real screens in one run, offline against a fake AI service: sign up, consent, notebook, pasted source, flashcards, course, lesson with six questions, progress, restart, sign out, a second account that must see none of the first person's data, a wrong password, and signing back in. It does not cover the online account, the real AI, handwriting, PDF picking or sharing.
+
+## Concept map, mastery and next steps (ported from the Python API)
+
+The hand-built concept map from `learnloop-api` now lives in the Flutter app, so it works offline with no server:
+
+- `lib/src/ontology.dart` + `ontology_data.dart`: seven concepts (Functions to Gradient descent) with prerequisites, 21 named misconceptions (each with a probe question and a fix hint) and 14 placement questions whose wrong options map to a misconception. The Coach is told the known slips for a topic so it reuses their names.
+- `lib/src/mastery.dart`: level and confidence worked out from the evidence log, with a 14-day half-life, variance-adjusted confidence, and a cap at "Familiar" when the same slip appears three times.
+- `lib/src/policy.dart`: six fixed rules, in priority order, that turn the state into one next step with a reason (go back to a shaky prerequisite, re-teach, practise, advance, continue). Growth shows it under each topic.
+- `lib/src/calibration.dart` + `placement.dart`: an adaptive placement quiz (Elo-style rating; questions picked near your rating; after a wrong answer, questions probing the same misconception come first). Results go into Growth.
+- Library search now also covers the text of sources and the titles of study material.
+
+## Story cards, streaks, spaced repetition, share rules
+
+- `lib/src/story.dart`: 9:16 Story cards (1080 x 1920 PNG made on the device). Eight kinds (quote, highlight, flashcard, formula, quiz, streak, progress, completion), five templates, four fonts, accent colour, your name and brand line, optional QR code, system share sheet. Open from Growth ("Share as a Story card") or from a flashcard.
+- `lib/src/progress.dart`: XP (proof earns points, time spent earns none), daily streak, and Leitner-box spaced repetition for flashcards ("Knew it" / "Missed it"; gaps 0, 1, 3, 7, 16, 35 days). Schedules sync with the account.
+- Share rules: expiry (1, 7, 30 days or until stopped), revoke (stop sharing deletes the share and its comments), viewer comments. Needs `supabase/migrations/20261222000000_share_expiry_comments.sql` applied to the project.
+
+Not built: Stripe billing (needs your Stripe account and keys, and a server to receive webhooks), JPG export, and the FastAPI server itself (the Supabase Edge Function plays that role).
+
+## Trash, JPG, formulas, local model, billing (draft)
+
+- **Trash**: deleting a notebook moves it to the Trash for 30 days (Library > Trash) where it can be restored or deleted for good. Trash syncs with the account.
+- **Story cards** export as PNG or JPG.
+- **Formulas**: a text box whose whole text is wrapped in dollar signs, such as `$\frac{a}{b}$`, is drawn as maths. A broken formula shows as plain text.
+- **Local model backup** (Settings): an Ollama or LM Studio address and model name. Used only when the online AI cannot be reached; text only, never handwriting images.
+- **Stripe billing is a draft and is not deployed.** `supabase/functions/billing` (checkout + webhook with signature check, covered by `deno test`) and `supabase/pending/…subscriptions.sql` are written but untested against Stripe. Needs your Stripe test keys, a deploy with `verify_jwt` off for the webhook, and the table applied. There is no Upgrade button in the app yet.
+
+Real-device, monitoring, load and beta-trial work is in `BETA_TRIAL.md`.

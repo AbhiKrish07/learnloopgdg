@@ -130,24 +130,39 @@ class CloudShare {
   static bool get signedIn => !localOnly && _db.auth.currentUser != null;
 
   /// Uploads (or updates) the snapshot and returns its share code.
-  static Future<String> publish(Notebook nb, Map<String, dynamic> data) async {
+  static Future<String> publish(Notebook nb, Map<String, dynamic> data, {Duration? expiresIn, bool allowComments = false}) async {
     final body = jsonDecode(jsonEncode(data));
     if (utf8.encode(jsonEncode(body)).length > maxShareBytes) throw 'This notebook is too large to share (over 3 MB). Remove big pictures or PDF pages and try again.';
     final now = DateTime.now().toUtc().toIso8601String();
+    final rules = {'expires_at': expiresIn == null ? null : DateTime.now().toUtc().add(expiresIn).toIso8601String(), 'allow_comments': allowComments};
     if (nb.shareId.isNotEmpty) {
-      final r = await _db.from('shared_notebooks').update({'title': nb.title, 'data': body, 'updated_at': now}).eq('id', nb.shareId).select('id');
+      final r = await _db.from('shared_notebooks').update({'title': nb.title, 'data': body, 'updated_at': now, ...rules}).eq('id', nb.shareId).select('id');
       if ((r as List).isNotEmpty) return nb.shareId;
     }
-    final row = await _db.from('shared_notebooks').insert({'title': nb.title, 'data': body}).select('id').single();
+    final row = await _db.from('shared_notebooks').insert({'title': nb.title, 'data': body, ...rules}).select('id').single();
     return row['id'] as String;
   }
 
   static Future<void> unshare(String id) => _db.from('shared_notebooks').delete().eq('id', id);
 
-  /// Opens a shared snapshot as a new private notebook.
+  /// Opens a shared snapshot as a new private notebook. Revoked and expired codes look the same as codes that never existed.
   static Future<Notebook> open(String code) async {
     final r = await _db.rpc('get_shared_notebook', params: {'p_id': code});
-    if (r == null) throw 'No shared notebook found for that code.';
+    if (r == null) throw 'No shared notebook found for that code. It may have expired or been turned off.';
     return notebookFromShare(Map<String, dynamic>.from(r as Map));
+  }
+
+  /// Whether a live share accepts comments.
+  static Future<bool> allowsComments(String code) async {
+    final r = await _db.rpc('get_shared_notebook', params: {'p_id': code});
+    return r is Map && r['allow_comments'] == true;
+  }
+
+  static Future<bool> comment(String code, String author, String text) async => await _db.rpc('add_share_comment', params: {'p_id': code, 'p_author': author, 'p_body': text}) == true;
+
+  /// The owner's view of comments left on a share, oldest first.
+  static Future<List<Map<String, dynamic>>> comments(String code) async {
+    final r = await _db.from('share_comments').select('author, body, created_at').eq('share_id', code).order('created_at');
+    return [for (final x in (r as List)) Map<String, dynamic>.from(x as Map)];
   }
 }

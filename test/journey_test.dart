@@ -4,7 +4,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -60,7 +59,6 @@ Future<void> tapText(WidgetTester t, String text, {bool last = false}) async {
 
 void main() {
   testWidgets('beta journey: sign up, study, course, restart, second account, sign back in', (t) async {
-    GoogleFonts.config.allowRuntimeFetching = false;
     SharedPreferences.setMockInitialValues({'key': 'test-key'});
     Ai.clientFactory = fakeAi;
     addTearDown(() => Ai.clientFactory = null);

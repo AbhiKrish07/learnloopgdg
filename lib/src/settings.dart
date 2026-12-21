@@ -18,6 +18,7 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   late final key = TextEditingController(text: widget.store.cfg.key);
+  late final _localUrl = TextEditingController(text: Ai.localUrl), _localModel = TextEditingController(text: Ai.localModel);
   bool testing = false, ok = false, hide = true;
   String? result;
   Store get s => widget.store;
@@ -133,6 +134,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   const Text('The page checker only runs after a real pause on new writing, at most every 25 seconds and 8 times per page, and uses the lighter model. This daily limit covers everything.', style: TextStyle(color: C.mute, fontSize: 13, height: 1.4)),
                   const SizedBox(height: 12),
                   Seg<int>(options: const {50: '50', 150: '150', 400: '400'}, value: s.dailyCap, onChanged: (v) async { await s.setCap(v); setState(() {}); }),
+                ])),
+                const SizedBox(height: 18),
+                NbCard(shadow: false, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Lb('Local model (backup)'),
+                  const SizedBox(height: 8),
+                  const Text('Optional. If the online AI cannot be reached, Wrenote tries a model running on your own computer, such as Ollama or LM Studio. Text only: handwriting images still need the online AI. Your notes go to that address, so only use one you trust.', style: TextStyle(color: C.mute, height: 1.4)),
+                  const SizedBox(height: 10),
+                  TextField(controller: _localUrl, decoration: const InputDecoration(labelText: 'Address', hintText: 'http://localhost:11434/v1')),
+                  const SizedBox(height: 8),
+                  TextField(controller: _localModel, decoration: const InputDecoration(labelText: 'Model name', hintText: 'llama3.1')),
+                  const SizedBox(height: 10),
+                  NbBtn('Save', small: true, primary: false, onTap: () async { await s.setLocalModel(_localUrl.text, _localModel.text); if (mounted) toast(context, _localUrl.text.trim().isEmpty ? 'Local model turned off' : 'Local model saved'); }),
                 ])),
                 const SizedBox(height: 18),
                 NbCard(shadow: false, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

@@ -501,9 +501,32 @@ class _NotebookScreenState extends State<NotebookScreen> {
 
   Future<void> _share() async {
     if (!CloudShare.signedIn) { toast(context, 'Sign in with an account to share. Guest mode is offline only.'); return; }
+    final rules = await showDialog<({Duration? expires, bool comments})>(context: context, builder: (c) {
+      Duration? exp;
+      var com = false;
+      return StatefulBuilder(builder: (c, set) => AlertDialog(
+        title: Text('Share this notebook', style: serif(24)),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Link stays valid for:'),
+          const SizedBox(height: 6),
+          Wrap(spacing: 8, children: [
+            for (final o in <(String, Duration?)>[('Until I stop it', null), ('1 day', const Duration(days: 1)), ('7 days', const Duration(days: 7)), ('30 days', const Duration(days: 30))])
+              ChoiceChip(label: Text(o.$1), selected: exp == o.$2, onSelected: (_) => set(() => exp = o.$2)),
+          ]),
+          SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Let viewers leave comments'), value: com, onChanged: (v) => set(() => com = v)),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(c, (expires: exp, comments: com)), child: const Text('Share')),
+        ],
+      ));
+    });
+    if (rules == null) return;
     String code;
+    List<Map<String, dynamic>> notes = [];
     try {
-      code = await CloudShare.publish(nb, shareData(nb));
+      code = await CloudShare.publish(nb, shareData(nb), expiresIn: rules.expires, allowComments: rules.comments);
+      if (rules.comments) { try { notes = await CloudShare.comments(code); } catch (_) {} }
     } catch (e) {
       if (mounted) toast(context, e is String ? e : 'Could not share. Check your connection and try again.', error: true);
       return;
@@ -514,9 +537,14 @@ class _NotebookScreenState extends State<NotebookScreen> {
     final stop = await showDialog<bool>(context: context, builder: (c) => AlertDialog(
       title: Text('Share code', style: serif(24)),
       content: SizedBox(width: 400, child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('Anyone with this code can open their own read-only copy of this notebook as it is now. Voice recordings are not included. Share again to update the copy; stop sharing to turn the code off.', style: TextStyle(height: 1.4)),
+        Text('Anyone with this code can open their own read-only copy of this notebook as it is now${rules.expires == null ? '' : ' until it expires'}. Voice recordings are not included. Share again to update the copy; stop sharing to turn the code off.', style: TextStyle(height: 1.4)),
         const SizedBox(height: 12),
         Container(padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: C.bg, borderRadius: BorderRadius.circular(10), border: Border.all(color: C.line, width: 1)), child: SelectableText(code, style: const TextStyle(fontWeight: FontWeight.w700))),
+        if (rules.comments) ...[
+          const SizedBox(height: 14),
+          Text(notes.isEmpty ? 'No comments yet.' : 'Comments (${notes.length})', style: const TextStyle(fontWeight: FontWeight.w700)),
+          for (final n in notes.take(20)) Padding(padding: const EdgeInsets.only(top: 6), child: Text('${(n['author'] as String).isEmpty ? 'Someone' : n['author']}: ${n['body']}')),
+        ],
       ])),
       actions: [
         TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('Stop sharing')),

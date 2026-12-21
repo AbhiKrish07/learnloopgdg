@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_math_fork/flutter_math.dart';
 import 'models.dart';
 import 'theme.dart';
 
@@ -229,13 +230,33 @@ class PageThumb extends StatelessWidget {
             child: Stack(children: [
               Positioned.fill(child: CustomPaint(painter: PaperPainter(page.isTyped || page.isCanvas ? 'blank' : page.template, page.paper))),
               for (final im in page.images) Positioned(left: im.x, top: im.y, width: im.w, height: im.h, child: Image.memory(_imageBytes(im), fit: BoxFit.fill)),
-              for (final b in page.boxes) Positioned(left: b.x, top: b.y, width: b.w, child: Text(b.text, style: _boxStyle(b))),
+              for (final b in page.boxes) Positioned(left: b.x, top: b.y, width: b.w, child: BoxText(b)),
               if (page.text.trim().isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(48, 28, 48, 0), child: Text(page.text, maxLines: 18, overflow: TextOverflow.clip, style: const TextStyle(fontSize: 30, height: 1.4, color: C.ink))),
               Positioned.fill(child: CustomPaint(painter: InkPainter(page.strokes, null))),
             ]),
           ),
         ),
       );
+}
+
+/// A text box whose whole text is wrapped in dollar signs, like $\frac{a}{b}$ or $$x^2+y^2=r^2$$, is drawn as a formula.
+String? formulaOf(String text) {
+  final t = text.trim();
+  final m = RegExp(r'^\$\$?([\s\S]+?)\$?\$$').firstMatch(t);
+  if (!t.startsWith(r'$') || !t.endsWith(r'$') || t.length < 3 || m == null) return null;
+  final inner = m.group(1)!.trim();
+  return inner.isEmpty ? null : inner;
+}
+
+class BoxText extends StatelessWidget {
+  const BoxText(this.b, {super.key});
+  final TextBox b;
+  @override
+  Widget build(BuildContext context) {
+    final f = formulaOf(b.text);
+    if (f == null) return Text(b.text, style: _boxStyle(b));
+    return Math.tex(f, textStyle: TextStyle(fontSize: b.size, color: Color(b.color)), onErrorFallback: (_) => Text(b.text, style: _boxStyle(b)));
+  }
 }
 
 TextStyle _boxStyle(TextBox b) => TextStyle(fontSize: b.size, height: 1.3, color: Color(b.color));
@@ -695,7 +716,7 @@ class PageSheetState extends State<PageSheet> {
         content: SizedBox(
           width: 420,
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            TextField(controller: c, autofocus: true, minLines: 3, maxLines: 8, style: TextStyle(fontSize: 18, color: Color(col)), decoration: const InputDecoration(border: OutlineInputBorder(), hintText: 'Type here')),
+            TextField(controller: c, autofocus: true, minLines: 3, maxLines: 8, style: TextStyle(fontSize: 18, color: Color(col)), decoration: const InputDecoration(border: OutlineInputBorder(), hintText: 'Type here. Wrap a formula in dollar signs: \$x^2 + 1\$')),
             const SizedBox(height: 10),
             Row(children: [const Text('Size'), Expanded(child: Slider(value: size, min: 14, max: 72, onChanged: (v) => set(() => size = v)))]),
             Row(children: [const Text('Width'), Expanded(child: Slider(value: w, min: 120, max: 720, onChanged: (v) => set(() => w = v)))]),
@@ -817,7 +838,7 @@ class PageSheetState extends State<PageSheet> {
               child: Stack(children: [
                 Positioned.fill(child: CustomPaint(painter: PaperPainter(typed ? 'blank' : pg.template, pg.paper))),
                 for (final im in pg.images) Positioned(left: im.x, top: im.y, width: im.w, height: im.h, child: IgnorePointer(child: Image.memory(_imageBytes(im), fit: BoxFit.fill, gaplessPlayback: true))),
-                for (final b in pg.boxes) Positioned(left: b.x, top: b.y, width: b.w, child: IgnorePointer(child: Container(decoration: widget.tool == 'box' ? BoxDecoration(border: Border.all(color: const Color(0xFF1D4ED8).withValues(alpha: .5), width: 1.5)) : null, child: Text(b.text, style: _boxStyle(b))))),
+                for (final b in pg.boxes) Positioned(left: b.x, top: b.y, width: b.w, child: IgnorePointer(child: Container(decoration: widget.tool == 'box' ? BoxDecoration(border: Border.all(color: const Color(0xFF1D4ED8).withValues(alpha: .5), width: 1.5)) : null, child: BoxText(b)))),
                 Positioned.fill(
                   child: Padding(
                     padding: EdgeInsets.fromLTRB(typed ? 64 : 40, 28, typed ? 64 : 40, 0),
