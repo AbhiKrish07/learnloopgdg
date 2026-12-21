@@ -59,3 +59,15 @@ from public.error_reports order by created_at desc limit 50;
 ```
 
 A user can add at most 100 reports a day. When you build a release, pass `--dart-define=APP_VERSION=1.0.0+2` so reports show which build broke.
+
+## Status as of 2026-12-22 (read this first)
+Verified: 133 tests pass; web, macOS and iOS-simulator builds compile; account data isolation (25 + 11 live checks); the core (notebooks, handwriting, import, trash, Growth, Story cards, local storage) does not need AI to run.
+
+Blocking before inviting anyone:
+1. **Working Gemini key.** The key in `.env` is refused (403: its Google project has no free tier). Use a key from "Create API key in new project" in AI Studio, or turn on billing. Set it as the Supabase secret `GEMINI_API_KEY`. Without it Coach, Studio, courses, OCR and audio return an error; everything else works.
+2. **Reset-code email template** (`Your reset code: {{ .Token }}`) and the Wrenote name in all Supabase email templates; a custom SMTP sender before more than a handful of sign-ups.
+3. **One real-phone pass** (BETA_TRIAL.md).
+
+After the key works, measure handwriting: `test/eval_hand_test.dart` (before: `--dart-define=STRICT_INK=false`, after: default). Not yet measured. Ink flags now need a legible, matching, recomputed-wrong second check.
+
+Left for later on purpose: Stripe billing (draft only), real-device and load testing, the 20-30 person trial.

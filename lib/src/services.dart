@@ -14,6 +14,17 @@ class AiException implements Exception {
   String toString() => message;
 }
 
+/// What to tell the person when Google refuses a request, in words they can act on.
+String aiRefusal(int status, String detail) {
+  final d = detail.toLowerCase();
+  if (d.contains('free tier') || d.contains('billing')) {
+    return 'This API key\'s Google project cannot use the free tier. Turn on billing for it at aistudio.google.com/billing, or paste a key made in a new project (AI Studio, "Create API key in new project") in Settings.';
+  }
+  if (d.contains('not enabled') || d.contains('has not been used') || d.contains('disabled')) return 'The Gemini API is not enabled for this key\'s Google project. Enable it, or use a key from AI Studio.';
+  if (d.contains('location') || d.contains('region')) return 'Gemini is not available in this region for this key.';
+  return 'Gemini refused the request ($status). $detail'.trim();
+}
+
 /// Gemini through Google's OpenAI-compatible chat endpoint.
 class Ai {
   Ai(this.cfg, {http.Client? client, this.light = false}) : _http = client ?? clientFactory?.call() ?? http.Client();
@@ -77,7 +88,7 @@ class Ai {
           } catch (_) { return ''; }
         }
         if (r.statusCode == 401 || r.statusCode == 403) {
-          throw AiException(proxied ? 'Please sign in again to use AI features. ${detail()}'.trim() : r.statusCode == 401 ? 'Google rejected the API key. Paste it again in Settings (it starts with AIza). ${detail()}'.trim() : 'Gemini refused the request (${r.statusCode}). ${detail()}'.trim());
+          throw AiException(proxied ? 'Please sign in again to use AI features. ${detail()}'.trim() : r.statusCode == 401 ? 'Google rejected the API key. Paste it again in Settings (it starts with AIza). ${detail()}'.trim() : aiRefusal(r.statusCode, detail()));
         }
         if (proxied && r.statusCode == 429 && detail().contains('Daily')) throw AiException('Request failed (429). ${detail()}');
         if (r.statusCode == 429 || r.statusCode >= 500) {
@@ -567,7 +578,7 @@ class Coach {
     final numbered = [for (var i = 0; i < lines.length; i++) if (lines[i].trim().isNotEmpty) '${i + 1}: ${lines[i]}'].join('\n');
     final data = await _lite.json(
       'You are a careful tutor reading a student\'s notebook page about "${nb.concept.isNotEmpty ? nb.concept : nb.title}". Find clear mistakes in maths, logic or facts. '
-      'Most pages are fine, so the normal answer is an empty list. Only report a mistake you are certain of; unfinished work, style and anything debatable are NOT mistakes. Give "confidence" from 0 to 1. Never give the corrected answer: say what to look at. '
+      'Most pages are fine, so the normal answer is an empty list. Only report a mistake you are certain of; if a handwritten character is hard to read, do NOT report that line; unfinished work, style and anything debatable are NOT mistakes. Give "confidence" from 0 to 1. Never give the corrected answer: say what to look at. '
       'Each flag: "line" (the numbered typed line, or 0 if it is only in the handwriting image), "quote" (the exact wrong text), "message" (one or two short sentences), '
       '"pattern" (a short reusable label of the slip, e.g. "Adds rates instead of chaining them"), "concept" (short name), "y" (for handwriting only: vertical position 0-1100 on a 800x1100 page). '
       '${profile.isEmpty ? '' : 'The <history> block is what this student has shown before. If a slip on this page repeats one listed there, reuse that exact pattern label and say in the message that it has come up before. A different kind of mistake must get its own new pattern label, even if it looks a little similar. History is context only: it never lowers the bar for certainty and never makes correct work a mistake. '}'
@@ -605,6 +616,7 @@ class Coach {
   /// Asks the stronger model whether a flagged line is really wrong. Anything short of a firm yes drops the flag.
   Future<bool> _confirms(Flag f, String numbered, String pageText, String? imagePng) async {
     final inText = f.quote.isNotEmpty && pageText.contains(f.quote);
+    if (!inText && imagePng != null && strictInk) return _confirmsInk(f, numbered, imagePng);
     try {
       final d = await ai.json(
         'A reviewer says one line of a student\'s notebook page contains a mistake. Decide whether that is really true. '
@@ -618,6 +630,40 @@ class Coach {
     } on AiException {
       return false;
     }
+  }
+
+  /// Handwriting is where a wrong flag is most likely: the model may simply have misread a digit. For a flag that points at ink,
+  /// the reviewer must first copy the line out letter for letter and say whether every character is clearly legible; the flag
+  /// survives only if the line was clearly legible, the copy matches what the first reviewer quoted, and recomputing it fails.
+  /// Set STRICT_INK=false at build time to switch this off (used to measure the difference).
+  static const strictInk = bool.fromEnvironment('STRICT_INK', defaultValue: true);
+
+  Future<bool> _confirmsInk(Flag f, String numbered, String imagePng) async {
+    try {
+      final d = await ai.json(
+        'A reviewer says one line of handwriting in the image contains a mistake. Handwriting is easy to misread, so be strict. '
+        'Step 1: copy out, character for character, the handwritten line that the reviewer is talking about ("transcription"). '
+        'Step 2: "legible" is true only if EVERY digit, sign, exponent and letter in that line is completely clear. If any single character could be read two ways (1 or 7, 4 or 9, + or -, 5 or 6, a missing or extra sign or bracket), say false. '
+        'Step 3: recompute the maths from your transcription, re-deriving each step ("work"). '
+        'Say "mistake": true only if the transcription is legible and the line is certainly wrong. Unfinished work, odd style and anything debatable are not mistakes. '
+        'Schema: {"transcription":"","legible":false,"work":"","mistake":false}',
+        '<notes>\n${numbered.isEmpty ? '(no typed text)' : numbered}\n</notes>\nThe image is the handwritten ink on the page.\nLine in question (the reviewer\'s reading of it): "${f.quote}"\nReviewer\'s claim: ${f.message}',
+        imagePng: imagePng,
+      );
+      if (d['legible'] != true || d['mistake'] != true) return false;
+      return _sameLine('${d['transcription'] ?? ''}', f.quote);
+    } on AiException {
+      return false;
+    }
+  }
+
+  /// Whether two readings of a line are the same once spaces, case and punctuation styles are ignored.
+  static bool sameLine(String a, String b) => _sameLine(a, b);
+  static bool _sameLine(String a, String b) {
+    String n(String s) => s.toLowerCase().replaceAll('×', '*').replaceAll('·', '*').replaceAll('−', '-').replaceAll('–', '-').replaceAll(RegExp(r'[\s$]'), '');
+    final x = n(a), y = n(b);
+    if (x.isEmpty || y.isEmpty) return false;
+    return x.contains(y) || y.contains(x);
   }
 
   /// Hint ladder: 1 hint, 2 question, 3 similar example, 4 the answer.

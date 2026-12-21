@@ -39,6 +39,8 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   int ix = 0;
+  // Keep the shell light until an explicit theme preference is wired in.
+  bool darkMode = false;
   Store get s => widget.store;
   static const nav = [
     ('Library', Icons.menu_book_rounded),
@@ -88,7 +90,7 @@ class _HomeScreenState extends State<HomeScreen> {
     // Keep one coherent WreNote visual language across every section.
     // Dark mode can be added as an explicit account preference later; it must
     // never change implicitly just because the user opened the Library.
-    final dk = false;
+    final dk = darkMode;
     final fg = dk ? C.bg : C.ink;
     return DarkScope(
       dark: dk,
@@ -539,13 +541,34 @@ class _LibraryState extends State<Library> {
       s.changed();
       if (context.mounted && await CloudShare.allowsComments(code)) {
         final text = TextEditingController();
-        final send = await showDialog<bool>(context: context, builder: (c) => AlertDialog(
-          title: Text('Leave a comment?', style: serif(22)),
-          content: TextField(controller: text, maxLines: 3, maxLength: 500, decoration: const InputDecoration(hintText: 'The owner will see this')),
-          actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Skip')), TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('Send'))],
-        ));
+        final send = await showDialog<bool>(
+          context: context,
+          builder: (c) => AlertDialog(
+            title: Text('Leave a comment?', style: serif(22)),
+            content: TextField(
+              controller: text,
+              maxLines: 3,
+              maxLength: 500,
+              decoration: const InputDecoration(
+                hintText: 'The owner will see this',
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(c, false),
+                child: const Text('Skip'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(c, true),
+                child: const Text('Send'),
+              ),
+            ],
+          ),
+        );
         if (send == true && text.text.trim().isNotEmpty) {
-          try { await CloudShare.comment(code, s.profileName, text.text); } catch (_) {}
+          try {
+            await CloudShare.comment(code, s.profileName, text.text);
+          } catch (_) {}
         }
       }
       if (context.mounted)
@@ -645,9 +668,15 @@ class _LibraryState extends State<Library> {
                       Align(
                         alignment: Alignment.centerRight,
                         child: TextButton.icon(
-                          icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                          icon: const Icon(
+                            Icons.delete_outline_rounded,
+                            size: 18,
+                          ),
                           label: Text('Trash (${s.trash.length})'),
-                          onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => TrashScreen(s))),
+                          onPressed: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(builder: (_) => TrashScreen(s)),
+                          ),
                         ),
                       ),
                     if (s.notebooks.isNotEmpty)
@@ -1070,13 +1099,42 @@ class Growth extends StatelessWidget {
               style: TextStyle(color: C.mute),
             ),
             const SizedBox(height: 14),
-            Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-              NbChip('${s.streak} day streak', fill: s.streak > 0 ? C.slip : C.track),
-              NbChip('${s.xp} XP · level ${xpLevel(s.xp)}', fill: C.track),
-              Builder(builder: (ctx) => TextButton(onPressed: () => Navigator.push(ctx, MaterialPageRoute(builder: (_) => StoryScreen(s, s.streak > 0 ? streakStory(s) : progressStory(s)))), child: const Text('Share as a Story card'))),
-            ]),
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                NbChip(
+                  '${s.streak} day streak',
+                  fill: s.streak > 0 ? C.slip : C.track,
+                ),
+                NbChip('${s.xp} XP · level ${xpLevel(s.xp)}', fill: C.track),
+                Builder(
+                  builder: (ctx) => TextButton(
+                    onPressed: () => Navigator.push(
+                      ctx,
+                      MaterialPageRoute(
+                        builder: (_) => StoryScreen(
+                          s,
+                          s.streak > 0 ? streakStory(s) : progressStory(s),
+                        ),
+                      ),
+                    ),
+                    child: const Text('Share as a Story card'),
+                  ),
+                ),
+              ],
+            ),
             const SizedBox(height: 10),
-            NbBtn('Take the placement quiz', primary: false, small: true, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => PlacementQuiz(s)))),
+            NbBtn(
+              'Take the placement quiz',
+              primary: false,
+              small: true,
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => PlacementQuiz(s)),
+              ),
+            ),
             const SizedBox(height: 20),
             if (s.evidence.isEmpty)
               const Padding(
@@ -1117,9 +1175,18 @@ class Growth extends StatelessWidget {
                                 color: C.green,
                               ),
                             ),
-                            if (s.evidence.any((e) => e.concept.toLowerCase() == c.toLowerCase())) ...[
+                            if (s.evidence.any(
+                              (e) => e.concept.toLowerCase() == c.toLowerCase(),
+                            )) ...[
                               const SizedBox(height: 8),
-                              Text(s.nextFor(c).text, style: const TextStyle(color: C.mute, fontSize: 13, height: 1.35)),
+                              Text(
+                                s.nextFor(c).text,
+                                style: const TextStyle(
+                                  color: C.mute,
+                                  fontSize: 13,
+                                  height: 1.35,
+                                ),
+                              ),
                             ],
                           ],
                         ),
@@ -1197,11 +1264,8 @@ class _CheckViewState extends State<CheckView> {
   Store get s => widget.s;
 
   Future<void> _pick() async {
-    final f = await FilePicker.platform.pickFiles(
-      type: FileType.image,
-      withData: true,
-    );
-    final bytes = f?.files.single.bytes;
+    final f = await FilePicker.pickFiles(type: FileType.image);
+    final bytes = f == null ? null : await f.single.readAsBytes();
     if (bytes == null) return;
     if (bytes.length > 4 * 1024 * 1024) {
       if (mounted) toast(context, 'Pick an image under 4 MB');
@@ -1209,7 +1273,7 @@ class _CheckViewState extends State<CheckView> {
     }
     setState(() {
       photo = base64Encode(bytes);
-      photoName = f!.files.single.name;
+      photoName = f!.single.name;
     });
   }
 
@@ -1416,16 +1480,16 @@ class _FilesViewState extends State<FilesView> {
       ),
     );
     if (target == null) return;
-    final f = await FilePicker.platform.pickFiles(
+    final f = await FilePicker.pickFiles(
       type: FileType.custom,
       allowedExtensions: ['pdf', ...textExtensions],
-      withData: true,
     );
-    final file = f?.files.single;
-    if (file == null || file.bytes == null || !mounted) return;
+    final file = f?.single;
+    if (file == null || !mounted) return;
+    final bytes = await file.readAsBytes();
     if (isTextFile(file.name)) {
       try {
-        final p = importDocument(file.name, file.bytes!);
+        final p = importDocument(file.name, bytes);
         if (target.sources.any((x) => x.id == p.id)) {
           toast(
             context,
@@ -1447,12 +1511,12 @@ class _FilesViewState extends State<FilesView> {
       }
       return;
     }
-    if (file.bytes!.length > 50 * 1024 * 1024) {
+    if (bytes.length > 50 * 1024 * 1024) {
       toast(context, 'PDFs can be up to 50 MB', error: true);
       return;
     }
     try {
-      final pages = extractPdf(file.bytes!);
+      final pages = extractPdf(bytes);
       final text = pages.map((p) => p['text'] as String).join(' ').trim();
       if (text.length < 40) {
         if (mounted)
@@ -1668,31 +1732,74 @@ class _TrashScreenState extends State<TrashScreen> {
     final s = widget.s;
     return Scaffold(
       backgroundColor: C.bg,
-      appBar: AppBar(backgroundColor: C.bg, elevation: 0, foregroundColor: C.ink, title: const Text('Trash'), actions: [
-        if (s.trash.isNotEmpty) TextButton(onPressed: () => setState(s.emptyTrash), child: const Text('Empty trash')),
-      ]),
+      appBar: AppBar(
+        backgroundColor: C.bg,
+        elevation: 0,
+        foregroundColor: C.ink,
+        title: const Text('Trash'),
+        actions: [
+          if (s.trash.isNotEmpty)
+            TextButton(
+              onPressed: () => setState(s.emptyTrash),
+              child: const Text('Empty trash'),
+            ),
+        ],
+      ),
       body: s.trash.isEmpty
-          ? const Center(child: Text('Trash is empty.', style: TextStyle(color: C.mute)))
-          : ListView(padding: const EdgeInsets.all(20), children: [
-              const Text('Deleted notebooks stay here for 30 days.', style: TextStyle(color: C.mute)),
-              const SizedBox(height: 12),
-              for (final t in [...s.trash])
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: NbCard(
-                    shadow: false,
-                    padding: const EdgeInsets.all(14),
-                    child: Row(children: [
-                      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(t.nb.title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-                        Text('${t.nb.pages.length} pages · ${daysLeft(t)} days left', style: const TextStyle(color: C.mute, fontSize: 12)),
-                      ])),
-                      TextButton(onPressed: () => setState(() => s.restore(t)), child: const Text('Restore')),
-                      TextButton(onPressed: () => setState(() => s.deleteForever(t)), child: const Text('Delete forever')),
-                    ]),
-                  ),
+          ? const Center(
+              child: Text('Trash is empty.', style: TextStyle(color: C.mute)),
+            )
+          : ListView(
+              padding: const EdgeInsets.all(20),
+              children: [
+                const Text(
+                  'Deleted notebooks stay here for 30 days.',
+                  style: TextStyle(color: C.mute),
                 ),
-            ]),
+                const SizedBox(height: 12),
+                for (final t in [...s.trash])
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: NbCard(
+                      shadow: false,
+                      padding: const EdgeInsets.all(14),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  t.nb.title,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 16,
+                                  ),
+                                ),
+                                Text(
+                                  '${t.nb.pages.length} pages · ${daysLeft(t)} days left',
+                                  style: const TextStyle(
+                                    color: C.mute,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: () => setState(() => s.restore(t)),
+                            child: const Text('Restore'),
+                          ),
+                          TextButton(
+                            onPressed: () => setState(() => s.deleteForever(t)),
+                            child: const Text('Delete forever'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
     );
   }
 }
