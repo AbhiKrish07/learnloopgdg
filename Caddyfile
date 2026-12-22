@@ -1,0 +1,13 @@
+:{$PORT:8080} {
+	root * /srv
+	encode gzip
+	header {
+		X-Content-Type-Options nosniff
+		-Server
+	}
+	@fresh path / /index.html /app/ /app/index.html /app/flutter_service_worker.js /app/flutter_bootstrap.js /app/main.dart.js
+	header @fresh Cache-Control no-cache
+	@apk path /wrenote.apk
+	header @apk Content-Type application/vnd.android.package-archive
+	file_server
+}
